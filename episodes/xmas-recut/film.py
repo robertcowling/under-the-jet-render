@@ -202,7 +202,7 @@ def s_ridge(im, t, f):
     """Every December as a curtain of light, 1940 at the back. Real perspective, painted back to front."""
     s = SC["ridge"]; bg(im, (10, 10, 36), (30, 22, 66)); a, b, c, e = s["start"], b0("ridge2"), b0("ridge3"), s["end"]; K = lambda *q: float(np.interp(0, [0], [0])) if False else None
     def cam(q): kt = [a, (a + b) / 2, b + .3, cue("ridge2", "tomorrow") + .3, c + .5, e]; u = np.searchsorted(kt, t) - 1; u = int(np.clip(u, 0, 4)); r = glide(t, kt[u], kt[u + 1]); return q[u] * (1 - r) + q[u + 1] * r
-    yaw, pit, dist, ty = np.radians(cam([-34, -16, 0, 10, 4, -12])), np.radians(cam([20, 27, 25, 15, 30, 27])), cam([6.4, 6.6, 5.6, 3.9, 7.0, 6.7]), cam([-.6, 0, .5, 1.5, 0, 0]); F = 1900
+    yaw, pit, dist, ty = np.radians(cam([-34, -16, 0, 10, 4, -12])), np.radians(cam([20, 27, 27, 24, 30, 27])), cam([6.4, 6.6, 6.0, 5.3, 7.0, 6.7]), cam([-.6, 0, .3, .7, 0, 0]); F = 1900
     tx = cam([.1, .3, 1.0, 1.25, .25, .1])
     def pr(x, y, z): x = x - tx; xx = x * np.cos(yaw) - (y - ty) * np.sin(yaw); yy = x * np.sin(yaw) + (y - ty) * np.cos(yaw); dd = dist - yy * np.cos(pit) - z * np.sin(pit); zz = z * np.cos(pit) - yy * np.sin(pit); return np.stack([W / 2 + F * xx / dd, cam([640, 640, 640, 640, 800, 800]) - F * zz / dd], -1), dd
     xs = (UU - 15) / 15 * 2.35; grow = lambda i: float(ease((t - a + .6 - i / 87 * 3.0) / .9)); Q = np.zeros((H, W, 3), np.uint8); n = len(ROW); xm = 24 * 4; seam = []; hz = lambda v_: (v_ + 6) / 19 * .95
@@ -220,7 +220,7 @@ def s_ridge(im, t, f):
     if len(seam) > 3 and g > 0: line(im, np.array([q[0] for q in seam]), (255, 244, 214), 2, .5 * g * INKA[0], 10)
     title(im, t, a, "Every December day in London since 1940", "A landscape of Decembers")
     for yr, w, bt_, lab, sub in ((2010, "twenty|2010|there", "ridge2", "2010", "−4.6°"), (2023, "2023|warmest", "ridge2", "2023", "12.2°"), (2026, "tomorrow", "ridge2", "Tomorrow", "12.3° forecast")):
-        i = yr - 1940; q = fade(t, cue(bt_, w, frac=.1) - .2, c + .3 if yr != 2026 else 1e9, .5); p = seam[i][0] if i < len(seam) else (0, 0); off = {2010: (-280, -150), 2023: (-150, -300), 2026: (170, -190)}[yr]; note(im, p, (p[0] + off[0], p[1] + off[1]), lab, q, GOLD if yr == 2026 else IVORY, 50, sub)
+        i = yr - 1940; q = fade(t, cue(bt_, w, frac=.1) - .2, c + .1, .5); p = seam[i][0] if i < len(seam) else (0, 0); off = {2010: (-280, -150), 2023: (-150, -300), 2026: (170, -190)}[yr]; note(im, p, (p[0] + off[0], p[1] + off[1]), lab, q, GOLD if yr == 2026 else IVORY, 50, sub)
     for d, x_ in ((1, 0), (10, 9), (20, 19), (31, 30)): p, _ = pr(np.array([(x_ - 15) / 15 * 2.35]), np.array([2.82]), np.array([0.])); text(im, (p[0][0], p[0][1] + 8), f"{d} Dec", "sans", 25, MUTED, fade(t, a + 3) * (1 - fade(t, b)), "m")
     q = fade(t, cue("ridge3", "landscape") - .2); text(im, (W - 80, 140), "+2.5°", "serif", 210, APRICOT, fade(t, cue("ridge3", "two|2.5|2") - .3), "r", shadow=.9); text(im, (W - 90, 368), "Average Christmas Day: 3.6° in 1941 to 1970,\n6.1° in 1996 to 2025", "semi", 30, IVORY, fade(t, cue("ridge3", "two|2.5|2") + .5), "r", shadow=.95)
     frame_text(im, "Daily averages: ERA5 reanalysis (Copernicus) via Open-Meteo. 2026: ECMWF")
@@ -315,8 +315,8 @@ def probe(f):
 def frame(f):
     t = f / FPS; S = T["scenes"]; i = max(k for k, s in enumerate(S) if s["start"] - XF / 2 <= t or k == 0); INKA[0] = 1.0
     if i + 1 < len(S): INKA[0] = float(1 - ease((t - (S[i + 1]["start"] - XF / 2 - .45)) / .45))
-    if i and t < S[i]["start"] + XF / 2:
-        u = float((t - S[i]["start"] + XF / 2) / XF); INKA[0] = 0; A, ga = scene(S[i - 1], t, f); INKA[0] = 0; B, gb = scene(S[i], t, f); im = np.zeros_like(A); fly(im, A, B, ga, gb, u)
+    if i and t < S[i]["start"] + XF / 2:                 # out of the Alps the scale changes five-fold: melt, do not fly
+        u = float((t - S[i]["start"] + XF / 2) / XF); INKA[0] = 0; A, ga = scene(S[i - 1], t, f); INKA[0] = 0; B, gb = scene(S[i], t, f); im = np.zeros_like(A); fly(im, A, B, ga if S[i - 1]["scene"] != "alps" else None, gb, u)
     else: INKA[0] *= float(ease((t - S[i]["start"] - XF / 2) / .4)) if i else 1; im, _ = scene(S[i], t, f)
     if t > DUR - 1.6: im = im * float(ease((DUR - t) / 1.6))
     g = np.random.default_rng(f).integers(0, 64, 2); return np.clip(im + GRAIN[g[0]:g[0] + H, g[1]:g[1] + W], 0, 255).astype(np.uint8)
