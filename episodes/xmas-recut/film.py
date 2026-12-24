@@ -31,7 +31,7 @@ def cue(i, words, k=0, frac=.5):
     n = lambda w: "".join(c for c in w.lower() if c.isalnum() or c == ".").strip(".")
     for word in words.split("|"):
         q = [w[0] for w in BEAT[i]["words"] if n(w[2]).startswith(word)]
-        if len(q) > k: return q[k]
+        if q: return q[min(k, len(q) - 1)]
     if (i, words) not in MISS: MISS.append((i, words)); print("no cue", i, words, flush=True)
     return b0(i) + (b1(i) - b0(i)) * frac
 def clock(h): h += .02; d = 24 + int(h // 24); return f"{ {23: 'Wed', 24: 'Thu', 25: 'Fri', 26: 'Sat', 27: 'Sun'}.get(d, '')} {d} Dec, {int(h % 24):02d}:00 GMT"
@@ -185,7 +185,7 @@ def s_night(im, t, f):
 
 OD = sorted(PT["odds"], key=lambda o: o[1])
 def s_odds(im, t, f):
-    s = SC["odds"]; bg(im); cx = 960; X = lambda q: 150 + (q - 11.8) / 2.2 * 1640; G = 880; st = {}; g = np.random.default_rng(3); order = g.permutation(len(OD)); ta, tb = b0("odds1") + .4, b1("odds1") - .4; won = fade(t, cue("odds2", "seven|70") - .2, d=.8); yy = np.arange(H, dtype=np.float32)[:, None, None]
+    s = SC["odds"]; bg(im); cx = 960; X = lambda q: 150 + (q - 11.8) / 2.2 * 1640; G = 880; st = {}; g = np.random.default_rng(3); order = g.permutation(len(OD)); ta, tb = b0("odds1") + .4, b1("odds1") - .4; won = fade(t, cue("odds2", "seven|7") - .2, d=.8); yy = np.arange(H, dtype=np.float32)[:, None, None]
     x = X(12.45); w_ = ease((np.arange(W, dtype=np.float32) - x) / 60)[None, :, None]; im += w_ * np.array((86, 34, 30), np.float32) * np.clip((yy - 200) / 700, 0, 1) * (.35 + .65 * won) * fade(t, ta)
     title(im, t, s["start"], "140 forecasts from four weather centres", "Will it go?"); line(im, [(x, 300), (x, G + 16)], (255, 150, 130), 4, fade(t, ta), 10); text(im, (x, 236), "Record, 12.4°", "semi", 34, (255, 178, 160), fade(t, ta), "m")
     for q in (12, 12.5, 13, 13.5): text(im, (X(q), G + 34), f"{q:g}°", "sans", 28, MUTED, fade(t, ta), "m")
