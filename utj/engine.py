@@ -169,9 +169,11 @@ def text(im, xy, txt, kind="sans", size=28, colour=IVORY, alpha=1.0, anchor="l",
 def shape(im, fn, colour, alpha=1.0, glow=0, box=None):
     """fn(draw on a uint8 mask, 4 fractional bits) -> blended once, optionally with a soft glow."""
     if alpha <= .004: return
-    m = np.zeros((H, W), np.uint8); fn(m); a = m.astype(np.float32) / 255
-    if glow: g = cv2.GaussianBlur(a, (0, 0), glow); screen(im, colour, np.clip(g * 1.2, 0, 1) * alpha * .8)
-    wash(im, np.asarray(colour, np.float32), a * alpha)
+    m = np.zeros((H, W), np.uint8); fn(m); x, y, w, h = cv2.boundingRect(m)      # blend only the part that was drawn
+    if not w: return
+    g = int(glow * 4) + 2; q = np.s_[max(0, y - g):y + h + g, max(0, x - g):x + w + g]; a = m[q].astype(np.float32) / 255; r = im[q]
+    if glow: screen(r, colour, np.clip(cv2.GaussianBlur(a, (0, 0), glow) * 1.2, 0, 1) * alpha * .8)
+    wash(r, np.asarray(colour, np.float32), a * alpha)
 def P(pts): return np.round(np.asarray(pts, float) * 16).astype(np.int32)
 def line(im, pts, colour=IVORY, width=2, alpha=1.0, glow=0, upto=1.0):
     pts = np.asarray(pts, float)
