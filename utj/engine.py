@@ -13,7 +13,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); A = os.path.join(HERE, "..", 
 W, H, FPS = 1920, 1080, 30
 INK, SEA, SEA2, LAND = (10, 15, 34), (11, 18, 42), (19, 31, 63), (43, 54, 88)
 IVORY, MUTED, APRICOT, GOLD, TEAL, ROSE, BLUE = (247, 241, 230), (200, 208, 228), (247, 178, 122), (250, 217, 155), (104, 208, 204), (238, 128, 120), (112, 158, 232)
-cv2.setNumThreads(4)
+cv2.setNumThreads(int(os.environ.get("UTJ_THREADS", 4)))
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def fade(t, a, b=1e9, d=.8): return float(ease((t - a) / d) * ease((b - t) / d + 0.0 if b < 1e8 else 1))
@@ -114,10 +114,11 @@ def isolines(z, step, width=1.5, sm=0):
     d = np.abs((z + step / 2) % step - step / 2); return np.clip(width / 2 + .5 - d / gr, 0, 1)
 
 class Flow:
-    """Particles carried by a wind on a map. State at frame f depends only on the seed, so each runner replays LIFE frames and matches."""
-    LIFE = 150
+    """Particles carried by a wind on a map. A part that starts mid-scene first probes the winds of the frames before it, then replays
+    them, so its air carries on from the part before without a jump."""
+    LIFE = 150; probe = False
     def __init__(s, view, n, seed, speed, decay=.93, box=None):
-        s.v, s.n, s.speed, s.decay = view, n, speed, decay; s.rng = lambda i, c: np.random.default_rng([seed, i, c]); s.off = np.random.default_rng(seed).integers(0, s.LIFE, n); s.f = None; s.box = box or (-80, -80, W + 80, H + 80)
+        s.v, s.n, s.speed, s.decay = view, n, speed, decay; s.rng = lambda i, c: np.random.default_rng([seed, i, c]); s.off = np.random.default_rng(seed).integers(0, s.LIFE, n); s.f = None; s.seen = []; s.box = box or (-80, -80, W + 80, H + 80)
         x, y = np.meshgrid(np.arange(0, W + 8, 8, dtype=np.float32), np.arange(0, H + 8, 8, dtype=np.float32)); lo, la, _ = view.inv(x, y); s.lo, s.la = lo, la
         x1, y1, _ = view.fwd(lo + .05, la); x2, y2, _ = view.fwd(lo, la + .05); q = lambda a, b: (np.hypot(a, b) + 1e-6)
         s.ex, s.ey = (x1 - x) / q(x1 - x, y1 - y), (y1 - y) / q(x1 - x, y1 - y); s.nx, s.ny = (x2 - x) / q(x2 - x, y2 - y), (y2 - y) / q(x2 - x, y2 - y)
@@ -129,9 +130,15 @@ class Flow:
         g = np.random.default_rng([7, int(cyc[0]) if len(cyc) else 0, int(idx[0]) if len(idx) else 0, len(idx)]); x0, y0, x1, y1 = s.box
         s.p[idx, 0] = g.uniform(x0, x1, len(idx)); s.p[idx, 1] = g.uniform(y0, y1, len(idx))
     def step(s, f, wind):
+        if Flow.probe: s.seen.append((f, wind(f))); return np.zeros((H, W), np.float32)
         if s.f is None or f != s.f + 1:
+            seen = sorted(s.seen, key=lambda q: q[0]) + [(f, wind(f))]; s.seen = []; ks = [q[0] for q in seen]
+            def past(k):
+                i = int(np.searchsorted(ks, k, "right"))
+                if i == 0: return seen[0][1]
+                (k0, a), (k1, b) = seen[i - 1], seen[min(i, len(seen) - 1)]; q = (k - k0) / max(k1 - k0, 1); return tuple((x * (1 - q) + y * q).astype(np.float32) for x, y in zip(a, b))
             s.p = np.zeros((s.n, 2), np.float32); s.buf = np.zeros((H, W), np.float32); s.f = f - 2 * s.LIFE; s._spawn(np.arange(s.n), np.array([0]))
-            while s.f < f - 1: s._one(s.f + 1, wind(s.f + 1))
+            while s.f < f - 1: s._one(s.f + 1, past(s.f + 1))
         s._one(f, wind(f)); return s.buf
     def _one(s, f, F):
         age = (f + s.off) % s.LIFE; new = np.where(age == 0)[0]

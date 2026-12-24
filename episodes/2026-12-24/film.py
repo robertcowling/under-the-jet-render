@@ -303,6 +303,11 @@ XF = .9
 GRAIN = np.random.default_rng(1).normal(0, 1.1, (H + 64, W + 64, 1)).astype(np.float32)
 def scene(s, t, f):
     im = np.zeros((H, W, 3), np.float32); FN[s["scene"]](im, t, f); z = 1 + .022 * (t - s["start"]) / max(s["end"] - s["start"], 1); return im, z
+def probe(f):
+    """Before a part that starts at frame f: read the winds of the ten seconds before it."""
+    Flow.probe = True
+    for k in sorted({*range(max(0, f - 300), f, 10), *(q for q in (int(np.ceil((s["start"] - XF / 2) * FPS)) for s in T["scenes"]) if f - 300 <= q < f and q > 0)}): frame(k)
+    Flow.probe = False
 def frame(f):
     t = f / FPS; S = T["scenes"]; i = max(k for k, s in enumerate(S) if s["start"] - XF / 2 <= t or k == 0); im, _ = scene(S[i], t, f)
     if i and t < S[i]["start"] + XF / 2: k = float(ease((t - S[i]["start"] + XF / 2) / XF)); im = scene(S[i - 1], t, f)[0] * (1 - k) + im * k
@@ -318,6 +323,7 @@ if __name__ == "__main__":
         import imageio_ffmpeg
         i, n = int(a[2]), int(a[3]); lo, hi = N * i // n, N * (i + 1) // n
         p = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-g", "60", f"{out}/part_{i:03d}.mp4"], stdin=subprocess.PIPE)
+        probe(lo)
         for f in range(lo, hi):
             p.stdin.write(frame(f).tobytes())
             if (f - lo) % 60 == 0: print(f - lo, hi - lo, flush=True)
