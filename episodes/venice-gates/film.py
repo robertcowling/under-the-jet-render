@@ -154,7 +154,7 @@ def heights(im, t, f):
 
 ASTRO = np.array(PT["astro"]); BASE = 37.4
 def moonscene(im, t, f):
-    bg(im); s = SC["moon"]["start"]; title(im, t, s, "Layer one", "The moon"); X = lambda d: 110 + (d - 1) / 35 * 1130; Y = lambda z: 690 - z * 3.1; r = ease((t - cue("moon1", "first")) / 6); n = max(2, int(len(ASTRO) * r)); d = 1 + np.arange(len(ASTRO)) / 48
+    bg(im); s = SC["moon"]["start"]; title(im, t, s, "Layer one", "The moon"); X = lambda d: 110 + (d - 1) / 35 * 1130; Y = lambda z: 690 - z * 3.1; r = ease((t - cue("moon1", "first")) / 3.4); n = max(2, int(len(ASTRO) * r)); d = 1 + np.arange(len(ASTRO)) / 48
     a = fade(t, cue("moon1", "first") - .4); line(im, [(110, Y(0)), (1240, Y(0))], (140, 156, 200), 1, a * .6); poly(im, np.vstack([np.stack([X(d[:n]), Y(ASTRO[:n])], 1), [[X(d[n - 1]), Y(0)], [X(1), Y(0)]]]), WATER, a * .25); line(im, np.stack([X(d[:n]), Y(ASTRO[:n])], 1), (150, 214, 236), 2, a, 4)
     for q, lab in ((1, "1 Dec"), (9, "9"), (17, "17"), (24, "24 Dec"), (32, "1 Jan")): text(im, (X(q), 910), lab, "sans", 25, MUTED, a, "m")
     for q, lit, nm in ((1, -.5, "Last quarter"), (9.2, 0.001, "New"), (17, .5, "First quarter"), (24.1, 1, "Full"), (30.8, -.5, "Last quarter")): moon(im, X(q) + (26 if q == 1 else 0), 320, 38, lit, a * fade(r * 35 + 1, q - 1, d=1.5), 14 if lit == 1 else 6); text(im, (X(q) + (26 if q == 1 else 0), 376), nm, "sans", 25, MUTED, a * fade(r * 35 + 1, q - 1, d=1.5), "m")
@@ -335,8 +335,8 @@ def newyear(im, t, f):
         title(im, t, s, "South-easterly wind in the middle of the Adriatic, 51 forecasts", "A New Year sirocco?"); X = lambda i: 170 + (i - i0) / (i1 - 1 - i0) * 1090; Y = lambda z: 850 - (z + 30) * 8.2; a = fade(t, s + .4); r = ease((t - cue("new1", "recording")) / 4.5); n = max(2, int((i1 - i0) * r)); g = fade(t, cue("new1", "third") - .4)
         for z in (-20, 0, 20): line(im, [(170, Y(z)), (1260, Y(z))], (120, 136, 180), 1, .35 * a); text(im, (152, Y(z) - 16), str(z).replace("-", "−"), "sans", 25, MUTED, a, "r")
         line(im, [(170, Y(TH)), (1260, Y(TH))], ROSE, 2, a); text(im, (180, Y(TH) - 44), "As strong as 20 December", "semi", 27, ROSE, a)
-        J = np.argsort(hit); G = [q for q in J if hit[q] and g > .5]; xy = lambda j: P(np.stack([X(np.arange(i0, i0 + n)), Y(SE[j, i0:i0 + n])], 1))
-        for grp, c, w, al in [([q for q in J if q not in G][u::4], (126, 166, 214), 2, .36 - .16 * g) for u in range(4)] + [(G[u::4], GOLD, 3, .4 + .45 * g) for u in range(4)]: shape(im, lambda m: cv2.polylines(m, [xy(j) for j in grp], False, 255, w, cv2.LINE_AA, 4) if grp else None, c, al * a)
+        J = np.argsort(hit); G = [q for q in J if hit[q] and g > 0]; xy = lambda j: P(np.stack([X(np.arange(i0, i0 + n)), Y(SE[j, i0:i0 + n])], 1))
+        for grp, c, w, al in [([q for q in J if q not in G][u::4], (126, 166, 214), 2, .36 - .16 * g) for u in range(4)] + [(G[u::4], tuple(np.array((126, 166, 214)) * (1 - g) + np.array(GOLD) * g), 2 if g < .5 else 3, .36 + .49 * g) for u in range(4)]: shape(im, lambda m: cv2.polylines(m, [xy(j) for j in grp], False, 255, w, cv2.LINE_AA, 4) if grp else None, c, al * a)
         for d in range(6): text(im, (X(i0 + d * 8 + 4), 890), ("28 Dec", "29", "30", "31 Dec", "1 Jan", "2")[d], "sans", 25, MUTED, a, "m")
         text(im, (1400, 360), f"{int(hit.sum())} of 51", "serif", 130, GOLD, g); text(im, (1406, 520), "forecasts reach it\nbetween 31 December\nand 2 January", "semi", 34, IVORY, g, spacing=1.25); frame_text(im, "ECMWF ensemble via Open-Meteo, downloaded 24 Dec 2026. Miles an hour; below zero blows the other way", "Made Christmas Eve 2026")
     if k > 0:
