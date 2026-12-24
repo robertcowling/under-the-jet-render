@@ -118,7 +118,7 @@ def s_sat(im, t, f):
 CITY = [("Edinburgh", -3.2, 55.95, 14, 1), ("Heathrow", -.45, 51.48, 14, 1), ("Lisbon", -9.1, 38.7, 14, 1), ("Athens", 23.7, 37.9, 11, -1), ("Rome", 12.5, 41.9, 9, 1), ("Madrid", -3.7, 40.4, 6, 1)]
 def s_obs(im, t, f):
     s = SC["obs"]; v = view("obs", 4, 46.8, 2.75, cx=.54); im[:] = v.base; h = float(np.interp(t, [s["start"], cue("obs1", "seven|7") + .6], [11, 19])); z = v.sample(at("t2", h), EXT); c, a = T2R(z); wash(im, c, a * (.06 + .88 * v.land)); coast(im, v, 90); fl = flow("ob", v, 2300, 22, .15); U, V_ = at("u10", h), at("v10", h); wash(im, np.array((255, 250, 240), np.float32), fl.step(f, lambda k: fl.field(U, V_, EXT)) * .34)
-    v.shoot(im, 1.0 + .04 * glide(t, s["start"], s["end"])); title(im, t, s["start"], "Temperature this evening", "Edinburgh, or Lisbon?")
+    v.shoot(im, 1.0 + .04 * glide(t, s["start"], s["end"])); title(im, t, s["start"], "Christmas Eve, 7pm", "Edinburgh, or Lisbon?")
     for (n, lo, la, q, d), w in zip(CITY, ("edinburgh", "edinburgh", "lisbon", "athens", "rome", "madrid")): pin(im, v, lo, la, n, f"{q}°", fade(t, cue("obs1", w) - .15 + (.7 if n == "Heathrow" else 0), d=.4), (255, 250, 240) if q < 14 else (255, 226, 150), 20 * d, 100 if n in ("Edinburgh", "Lisbon") else 74, "l" if d > 0 else "r")
     frame_text(im, "Colours: ECMWF forecast. Numbers: airport observations, 19:00 GMT", clock(h))
 
@@ -161,7 +161,7 @@ def s_wbpt(im, t, f):
     s = SC["wbpt"]; v = view("wb", -9, 52.5, 2.75); im[:] = v.base; h = 21 + run(t, s["start"], s["end"]) * 18; c, a = TWR(v.sample(at("tw", h), EXT)); wash(im, c, a * .94); coast(im, v, 90); isobars(im, v, h, .26); fl = flow("wb", v, 2600, 5, .17); U, V_ = at("u850", h), at("v850", h); wash(im, np.array((255, 252, 244), np.float32), fl.step(f, lambda k: fl.field(U, V_, EXT)) * .5); v.shoot(im, 1.0 + .14 * glide(t, s["start"], s["end"]), -7, 53)
     title(im, t, s["start"], "Tracing the air by its heat and moisture", "The warm sector")
     def edge(lat, l0, l1, rising): r = cv2.GaussianBlur(at("tw", h), (0, 0), 2)[int((EXT[3] - lat) * 4)]; j0, j1 = int((l0 - EXT[0]) * 4), int((l1 - EXT[0]) * 4); d = np.diff((r[j0:j1] > 8.5).astype(int)); k = np.where(d == (1 if rising else -1))[0]; return EXT[0] + (j0 + (k[0] if rising else k[-1]) + .5) / 4 if len(k) else (l0 + l1) / 2
-    x, y, _ = v.fwd(-20, 45.6); text(im, (float(x), float(y)), "Subtropical air", "italic", 72, IVORY, fade(t, cue("mass1", "subtropical") - .3), "m", shadow=.8)
+    x, y, _ = v.fwd(-20, 45.6); text(im, (float(x), float(y)), "Subtropical air", "italic", 72, IVORY, fade(t, cue("mass1", "amber") - .3), "m", shadow=.8)
     for w, la, l0, l1, to, nm, c in (("warm", 56, -8, 24, (150, -100), "Warm front", (255, 200, 180)), ("cold", 56, -40, -3, (-160, -90), "Cold front", (190, 220, 255))): x, y, _ = v.fwd(edge(la, l0, l1, w == "cold"), la); x, y = float(x), float(y); note(im, (x, y), (min(x + to[0], 1600) if w == "warm" else x + to[0], y + to[1]), nm, fade(t, cue("mass1", w) - .2), c, 46, None, "l" if w == "warm" else "r")
     key(im, TW, 1420, 1000, 420, [(-4, ""), (12, "")], "Polar air                       Subtropical air", fade(t, s["start"] + 1)); frame_text(im, SRC, clock(h))
 
@@ -169,7 +169,7 @@ def ukmap(cx=.36): return view(f"uk{cx}", -3.6, 54.9, 1.12, cx=cx, demname="uk")
 RP = [("Rhyl", "North Wales coast", (255, 160, 92)), ("London", "London", (255, 222, 130)), ("Edinburgh", "Edinburgh", (110, 196, 255))]
 def s_night(im, t, f):
     s = SC["night"]; v = ukmap(.30); im[:] = v.base; ts = b0("night2"); h = float(np.interp(t, [s["start"], ts, b1("night2") - .8], [19, 24, 48])); c, a = T2R(v.sample(at("t2", h), EXT)); wash(im, c, a * (.05 + .9 * v.land)); coast(im, v, 90); fl = flow("nt", v, 2000, 6, .17); U, V_ = at("u10", h), at("v10", h); wash(im, np.array((255, 250, 240), np.float32), fl.step(f, lambda k: fl.field(U, V_, EXT)) * .42); im *= (1 - .62 * ease((np.arange(W, dtype=np.float32) - 760) / 480))[None, :, None]; v.shoot(im, 1.0 + .04 * run(t, s["start"], s["end"]))
-    title(im, t, s["start"], "Hour by hour, tonight and Christmas Day", "The number to beat"); a = fade(t, cue("night1", "twelve|12") - .3, b0("night2") - .1, .5); x = 1090; text(im, (x, 330), "12.4°", "serif", 330, APRICOT, a); text(im, (x + 8, 690), "Christmas Day 2023: the mildest\nplaces never got colder than this", "semi", 40, IVORY, a)
+    title(im, t, s["start"], "Hour by hour through Christmas Day", "The number to beat"); a = fade(t, cue("night1", "twelve|12") - .3, b0("night2") - .1, .5); x = 1090; text(im, (x, 330), "12.4°", "serif", 330, APRICOT, a); text(im, (x + 8, 690), "Christmas Day 2023: the mildest\nplaces never got colder than this", "semi", 40, IVORY, a)
     g = fade(t, b0("night2") + .1, d=.8); X0, X1, Y0, Y1 = 1040, 1830, 280, 860; XX = lambda q: X0 + (q - 18) / 31 * (X1 - X0); YY = lambda q: Y1 - (q - 7) / 8 * (Y1 - Y0)
     if g > 0:
         shape(im, lambda m: cv2.rectangle(m, tuple(P([(XX(24), Y0 - 20)])[0]), tuple(P([(XX(48), Y1)])[0]), 255, -1, cv2.LINE_AA, 4), (150, 150, 230), .13 * g); text(im, (XX(36), Y0 - 66), "Christmas Day", "italic", 40, IVORY, g, "m")
@@ -201,7 +201,7 @@ DEC = np.vstack([X_["dec"], X_["dec26"][None]]); YRS = np.append(X_["yrs"], 2026
 def s_ridge(im, t, f):
     """Every December as a curtain of light, 1940 at the back. Real perspective, painted back to front."""
     s = SC["ridge"]; bg(im, (10, 10, 36), (30, 22, 66)); a, b, c, e = s["start"], b0("ridge2"), b0("ridge3"), s["end"]; K = lambda *q: float(np.interp(0, [0], [0])) if False else None
-    def cam(q): kt = [a, (a + b) / 2, b + .3, cue("ridge2", "tomorrow") + .3, c + .5, e]; u = np.searchsorted(kt, t) - 1; u = int(np.clip(u, 0, 4)); r = glide(t, kt[u], kt[u + 1]); return q[u] * (1 - r) + q[u + 1] * r
+    def cam(q): kt = [a, (a + b) / 2, b + .3, cue("ridge2", "year") + .3, c + .5, e]; u = np.searchsorted(kt, t) - 1; u = int(np.clip(u, 0, 4)); r = glide(t, kt[u], kt[u + 1]); return q[u] * (1 - r) + q[u + 1] * r
     yaw, pit, dist, ty = np.radians(cam([-34, -16, 0, 10, 4, -12])), np.radians(cam([20, 27, 27, 24, 30, 27])), cam([6.4, 6.6, 6.0, 5.3, 7.0, 6.7]), cam([-.6, 0, .3, .7, 0, 0]); F = 1900
     tx = cam([.1, .3, 1.0, 1.25, .25, .1])
     def pr(x, y, z): x = x - tx; xx = x * np.cos(yaw) - (y - ty) * np.sin(yaw); yy = x * np.sin(yaw) + (y - ty) * np.cos(yaw); dd = dist - yy * np.cos(pit) - z * np.sin(pit); zz = z * np.cos(pit) - yy * np.sin(pit); return np.stack([W / 2 + F * xx / dd, cam([640, 640, 640, 640, 800, 800]) - F * zz / dd], -1), dd
@@ -219,7 +219,7 @@ def s_ridge(im, t, f):
     g = fade(t, cue("ridge1", "bright|line", frac=.8) - .4)
     if len(seam) > 3 and g > 0: line(im, np.array([q[0] for q in seam]), (255, 244, 214), 2, .5 * g * INKA[0], 10)
     title(im, t, a, "Every December day in London since 1940", "A landscape of Decembers")
-    for yr, w, bt_, lab, sub in ((2010, "twenty|2010|there", "ridge2", "2010", "−4.6°"), (2023, "2023|warmest", "ridge2", "2023", "12.2°"), (2026, "tomorrow", "ridge2", "Tomorrow", "12.3° forecast")):
+    for yr, w, bt_, lab, sub in ((2010, "twenty|2010|there", "ridge2", "2010", "−4.6°"), (2023, "2023|warmest", "ridge2", "2023", "12.2°"), (2026, "year", "ridge2", "2026", "12.3° forecast")):
         i = yr - 1940; q = fade(t, cue(bt_, w, frac=.1) - .2, c + .1, .5); p = seam[i][0] if i < len(seam) else (0, 0); off = {2010: (-280, -150), 2023: (-150, -300), 2026: (170, -190)}[yr]; note(im, p, (p[0] + off[0], p[1] + off[1]), lab, q, GOLD if yr == 2026 else IVORY, 50, sub)
     for d, x_ in ((1, 0), (10, 9), (20, 19), (31, 30)): p, _ = pr(np.array([(x_ - 15) / 15 * 2.35]), np.array([2.82]), np.array([0.])); text(im, (p[0][0], p[0][1] + 8), f"{d} Dec", "sans", 25, MUTED, fade(t, a + 3) * (1 - fade(t, b)), "m")
     q = fade(t, cue("ridge3", "landscape") - .2); text(im, (W - 80, 140), "+2.5°", "serif", 210, APRICOT, fade(t, cue("ridge3", "two|2.5|2") - .3), "r", shadow=.9); text(im, (W - 90, 368), "Average Christmas Day: 3.6° in 1941 to 1970,\n6.1° in 1996 to 2025", "semi", 30, IVORY, fade(t, cue("ridge3", "two|2.5|2") + .5), "r", shadow=.95)
@@ -241,7 +241,7 @@ def s_rain(im, t, f):
     if q > 0:
         G = np.zeros_like(im); G[:] = v.base; c, al = GR(v.sample(get("gust"), EXT)); wash(G, c, al * .92); coast(G, v, 100); fl = flow("rn", v, 2600, 9, .24); U, V_ = at("u10", 36), at("v10", 36); wash(G, np.array((255, 252, 244), np.float32), fl.step(f, lambda k: fl.field(U, V_, EXT)) * .6); v.shoot(G, Zm); im[:] = im * (1 - q) + G * q
     elif Flow.probe: pass
-    title(im, t, s["start"], "Real rain gauges, since midnight", "The hills take the rain", b0("rain2") - .3); title(im, t, b0("rain2") - .3, "Strongest gusts to the end of Boxing Day", "And the wind")
+    title(im, t, s["start"], "Real rain gauges, Christmas Eve", "The hills take the rain", b0("rain2") - .3); title(im, t, b0("rain2") - .3, "Strongest gusts to the end of Boxing Day", "And the wind")
     x, y, _ = v.fwd(-5.0, 56.425); note(im, (float(x), float(y) - 200), (float(x) - 260, float(y) + 20), "39 mm", fade(t, cue("rain1", "forty|40") - .2) * a, IVORY, 64, "Glen Strae, Argyll"); x, y, _ = v.fwd(.3, 52.5); note(im, (float(x), float(y)), (float(x) + 200, float(y) - 70), "Almost nothing", fade(t, cue("rain1", "eastern") - .2) * a, GOLD, 52, "typical gauge: 0 mm")
     x, y, _ = v.fwd(-7.4, 58.2); note(im, (float(x), float(y)), (float(x) - 130, float(y) + 90), "50 to 60 mph", fade(t, cue("rain2", "gusts") - .2), IVORY, 50, "on exposed coasts"); w = fade(t, cue("rain2", "swim") - .4); text(im, (W - 80, 640), "Check before you swim", "serif", 62, GOLD, w, "r"); text(im, (W - 82, 722), "metoffice.gov.uk   gov.uk/check-flooding", "semi", 28, IVORY, w, "r")
     if a > 0: text(im, (W - 64, 52), f"{int(h):02d}:{int(h % 1 * 4) * 15:02d} GMT", "semi", 40, GOLD, a, "r")
