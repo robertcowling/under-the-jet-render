@@ -88,7 +88,30 @@ def hail():
 def gust():
     for s in ("M1", "M2"): abi(19, s, 13, "2026-06-29T06:00", "2026-06-29T14:00", (-104.5, 41, -94, 48), .02, "gust_" + s)
     abi(19, "C", 13, "2026-06-29T03:00", "2026-06-29T15:00", (-108, 39, -90, 49), .02, "gust_C")
-J = dict(tex18=lambda: abi(18, "F", 13, "2026-07-15T15:00", "2026-07-17T06:00", (-106, 25, -92, 35), .025, "tex18"), polo19=lambda: abi(19, "F", 13, "2026-09-20T18:00", "2026-09-23T06:00", (-114, 6, -92, 24), .025, "polo19"), wind=wind, misc=misc, usgs=usgs, iceland=iceland, hail=hail, gust=gust, hailc=lambda: (abi(19, "C", 2, "2026-03-10T17:00", "2026-03-11T00:10", (-94, 37, -83, 44), .01, "hailc"), abi(19, "C", 13, "2026-03-10T17:00", "2026-03-11T05:00", (-94, 37, -83, 44), .02, "hailc")),
+def glm(sat, a, b, box, name):
+    """every flash of lightning seen from space: seconds since the start, longitude, latitude, energy"""
+    import h5py
+    a, b = D.fromisoformat(a), D.fromisoformat(b); hs = []; t = a.replace(minute=0)
+    while t <= b: hs.append(t); t += T(hours=1)
+    F = [k for t in hs for k in re.findall(r"<Key>([^<]+)", (get(f"https://noaa-goes{sat}.s3.amazonaws.com/?list-type=2&prefix=GLM-L2-LCFA/{t:%Y/%j/%H}/") or b"").decode())]
+    def one(k):
+        try:
+            z = h5py.File(io.BytesIO(get(f"https://noaa-goes{sat}.s3.amazonaws.com/{k}")), "r"); t0 = (D.strptime(re.search(r"_s(\d{13})", k).group(1), "%Y%j%H%M%S") - a).total_seconds(); la, lo = z["flash_lat"][:], z["flash_lon"][:]; q = z["flash_time_offset_of_first_event"]; tm = (q[:].astype("u2") if q.dtype.kind == "i" else q[:]) * float(np.ravel(q.attrs["scale_factor"])[0]) + float(np.ravel(q.attrs["add_offset"])[0]); e = z["flash_energy"][:].astype("u2") * 1.0; m = (lo > box[0]) & (lo < box[2]) & (la > box[1]) & (la < box[3]); return np.stack([t0 + np.clip(tm, -5, 25), lo, la, e], 1)[m]
+        except Exception as x: print(k[-60:], repr(x)[:90]); return np.zeros((0, 4))
+    with ThreadPoolExecutor(12) as x: R = np.concatenate(list(x.map(one, F)))
+    np.save(f"{O}/glm_{name}.npy", R[np.argsort(R[:, 0])].astype(np.float32)); print(name, len(F), "files", R.shape)
+def extra():
+    glm(19, "2026-06-29T03:00", "2026-06-29T14:59", (-108, 39, -90, 49), "gust"); glm(19, "2026-03-10T20:00", "2026-03-11T04:59", (-94, 37, -83, 44), "hail"); glm(18, "2026-07-15T15:00", "2026-07-17T06:59", (-106, 25, -92, 35), "tex")
+    import eccodes as e
+    ts = [D(2026, 9, 6) + T(hours=6 * k) for k in range(24)]; out = [None] * 24
+    def one(i):
+        t = ts[i]; b = f"https://noaa-gfs-bdp-pds.s3.amazonaws.com/gfs.{t:%Y%m%d}/{t:%H}/atmos/gfs.t{t:%H}z.pgrb2.0p25.f000"; L = get(b + ".idx").decode().splitlines(); r = []
+        for q in (":UGRD:200 mb:", ":VGRD:200 mb:"):
+            k = next(k for k, l in enumerate(L) if q in l); p, z = int(L[k].split(":")[1]), int(L[k + 1].split(":")[1]) - 1; g = e.codes_new_from_message(get(b, {"Range": f"bytes={p}-{z}"})); v = e.codes_get_values(g).reshape(721, 1440); e.codes_release(g); r.append(np.concatenate([v[:, 720:], v[:, :720]], 1)[180:401:2, 160:721:2])
+        out[i] = np.array(r, np.float16)
+    with ThreadPoolExecutor(6) as x: list(x.map(one, range(24)))
+    np.savez_compressed(f"{O}/sep.npz", f=np.array(out), t=np.array([f"{t:%Y-%m-%dT%H}" for t in ts]), lat=np.arange(45, -10.1, -.5), lon=np.arange(-140, .1, .5))
+J = dict(extra=extra, thx=lambda: abi(19, "C", 13, "2026-11-25T12:00", "2026-11-27T00:00", (-90, 30, -62, 48), .035, "thx"), tex18=lambda: abi(18, "F", 13, "2026-07-15T15:00", "2026-07-17T06:00", (-106, 25, -92, 35), .025, "tex18"), polo19=lambda: abi(19, "F", 13, "2026-09-20T18:00", "2026-09-23T06:00", (-114, 6, -92, 24), .025, "polo19"), wind=wind, misc=misc, usgs=usgs, iceland=iceland, hail=hail, gust=gust, hailc=lambda: (abi(19, "C", 2, "2026-03-10T17:00", "2026-03-11T00:10", (-94, 37, -83, 44), .01, "hailc"), abi(19, "C", 13, "2026-03-10T17:00", "2026-03-11T05:00", (-94, 37, -83, 44), .02, "hailc")),
   jan1=lambda: abi(19, "C", 13, "2026-01-07T12:00", "2026-01-09T06:00", EA, .04, "jan1"), jan2=lambda: abi(19, "C", 13, "2026-01-23T12:00", "2026-01-26T06:00", EA, .04, "jan2"), feb=lambda: abi(19, "C", 13, "2026-02-22T06:00", "2026-02-24T00:00", (-90, 30, -60, 48), .025, "feb"), night=lambda: abi(19, "C", 13, "2026-07-23T00:00", "2026-07-26T12:00", US, .05, "night"),
   tex=lambda: abi(19, "C", 13, "2026-07-15T12:00", "2026-07-17T00:00", (-106, 25, -92, 35), .02, "tex"), isa=lambda: abi(19, "C", 13, "2026-10-07T12:00", "2026-10-10T18:00", (-100, 17, -74, 38), .03, "isa"), polo=lambda: abi(18, "F", 13, "2026-09-20T18:00", "2026-09-23T06:00", (-114, 6, -92, 24), .025, "polo"), lala=lambda: abi(18, "F", 13, "2026-08-14T00:00", "2026-08-17T00:00", (-168, 10, -142, 28), .03, "lala"), xmas=lambda: abi(19, "C", 13, "2026-12-22T12:00", "2026-12-25T18:00", US, .05, "xmas"), atl=lambda: abi(19, "F", 13, "2026-09-08T00:00", "2026-09-11T00:00", (-100, 0, -10, 50), .07, "atl"))
 J[ARG]()
