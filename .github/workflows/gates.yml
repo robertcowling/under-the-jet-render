@@ -1,0 +1,16 @@
+# A push that changes gates.txt renders the 3D gates in 40 pieces, frames dealt out in turn.
+name: gates
+on: {push: {paths: [gates.txt]}}
+permissions: {contents: read}
+jobs:
+  piece:
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    strategy: {fail-fast: false, matrix: {i: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39]}}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q >/dev/null; sudo apt-get install -yq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libsm6 libxkbcommon0 >/dev/null; curl -sL --retry 5 https://download.blender.org/release/Blender4.5/blender-4.5.18-linux-x64.tar.xz | tar xJ
+      - run: ./blender-4.5.18-linux-x64/blender -b -P episodes/venice-recut/gates3d.py -- --part ${{ matrix.i }} 40 "$PWD/out" $(head -1 gates.txt) | grep done; test $(ls out | wc -l) -eq 24
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'gates-${{ matrix.i }}', path: 'out/*.jpg', retention-days: 3}
