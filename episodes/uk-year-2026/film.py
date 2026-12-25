@@ -243,16 +243,9 @@ def s_may(im, t, f):
     a, b, z = SC["may"]["start"], b0("may2"), SC["may"]["end"]; hot = cue("may2", "thirty|35") - .4; d = np.interp(t, [a, b - .8, hot + .6, z], [4, 6, 25, 25]); c = path([(a - 1, -110, 330, .86, -14, 52), (b - 1, -130, 230, .86, -4, 54), (hot + 1, -60, 10, .72, 10, 56), (z + 1, -20, -30, .62, 20, 58)])(t); under(im, c, 200); v = tmax(d); g = ease((t - a + .4) / 1.6); columns(im, c, tall(v) * g, tcol(v)); dd = int(round(d + 1)); title(im, t, a, "Afternoon temperatures, day by day", "", size=60); big(im, t, (62, 84), f"{dd} May", 150, IVORY, fade(t, a + .5))
     pin(im, c, -4.4, 58.29, "−6.1°C", "Altnaharra, overnight", fade(t, cue("may1", "minus") - .4, b - .1), 170, -190, (170, 226, 255), 100); pin(im, c, -.29, 51.48, "35.1°C", "Kew Gardens, 26 May", fade(t, hot), 150, -330, YELLOW, 130); k = fade(t, cue("may2", "record") - .3); text(im, (70, 880), "The old May record: 32.8°C, in 1922", "semi", 38, IVORY, k, shadow=.95); frame_text(im, "Afternoon highs: NOAA CPC. Records: Met Office. Map: NASA GIBS")
 def s_june(im, t, f):
-    a, b, z = SC["june"]["start"], b0("june2"), SC["june"]["end"]; h = np.interp(t, [a - 1, b, z + 1], [stamp("06260500"), stamp("06261100"), stamp("06261430")]); c = path([(a - 1, 60, -20, .78, 0, 14), (b - 2, 60, -60, .68, 6, 26), (b + 4, -130, -190, 1.24, 0, 10), (z + 1, -100, -190, 1.12, 0, 14)])(t); meteo(im, c, "june", h, 1.12, 1.3)
+    a, b, z = SC["june"]["start"], SC["june"]["end"] + .3, SC["june"]["end"]; h = np.interp(t, [a - 1, z + 1], [stamp("06260500"), stamp("06261300")]); c = path([(a - 1, 60, -20, .78, 0, 14), (z + 1, 70, -70, .56, 8, 30)])(t); meteo(im, c, "june", h, 1.12, 1.3)
     k = fade(t, a + .5, b - .3); text(im, (66, 52), "Norfolk", "semi", 27, APRICOT, k, shadow=.95); big(im, t, (60, 80), "−12.5°C", 150, (170, 226, 255), fade(t, cue("june1", "minus") - .3, b - .3)); text(im, (72, 254), "6 January", "semi", 34, IVORY, fade(t, cue("june1", "minus"), b - .3), shadow=.95); q = cue("june1", "thirty|38") - .4; big(im, t, (60, 330), "38.0°C", 230, YELLOW, fade(t, q, b - .3)); text(im, (72, 590), "26 June, a new June record for the UK", "semi", 38, IVORY, fade(t, q + .3, b - .3), shadow=.95); p = geo(c, 1.43, 52.62); dot(im, p, 11, YELLOW, fade(t, a + 1, b - .3), glow=14); text(im, (p[0] + 26, p[1] - 20), "Lingwood", "semi", 32, IVORY, fade(t, a + 1, b - .3), shadow=.95); when(im, h, 1, "BST", fade(t, a + .7))
-    k = fade(t, cue("june2", "high") - .5)
-    if k > 0:
-        for v, l in PT.get("iso", []): line(im, geo(c, np.array(l)[:, 0], np.array(l)[:, 1]), IVORY, 2, k * .5)
-        if "high" in PT:
-            p = geo(c, 8.5, 48.2); text(im, (p[0], p[1] - 70), "HIGH", "serif", 96, IVORY, k, "m", shadow=.95); sk = fade(t, cue("june2", "sinks") - .5)
-            for n in range(14): th = n * 2.4; r = 120 + 330 * ((n * .618) % 1); u = ((t * .32 + n * .37) % 1); X, Y = p[0] + r * np.cos(th) * 1.5, p[1] + r * np.sin(th) * .6 - 40 + u * 90; aa = sk * np.sin(np.pi * u) * .85; line(im, [(X, Y - 46), (X, Y)], (255, 206, 130), 4, aa, 5); line(im, [(X - 13, Y - 14), (X, Y), (X + 13, Y - 14)], (255, 206, 130), 4, aa)
-        title(im, t, b, "Lines of equal pressure, 25 and 26 June", "Under a high, clouds melt away", size=84)
-    frame_text(im, EUM + ". Temperature: Met Office" + (". Pressure: ERA5 via Open-Meteo" if k > .3 else ""))
+    frame_text(im, EUM + ". Temperature: Met Office")
 def s_july(im, t, f):
     a, b, z = SC["july"]["start"], b0("july2"), SC["july"]["end"]; u = float(ease((t - b + .6) / 1.2))
     if u < 1:
