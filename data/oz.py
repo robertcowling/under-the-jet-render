@@ -79,4 +79,14 @@ def lake():
         try: Image.open(io.BytesIO(d)).convert("RGB").save(f"{O}/lake/{t:%m%d}_{i}.jpg", quality=88); return 1
         except Exception: return 0
     with ThreadPoolExecutor(6) as x: print("lake", sum(x.map(one, q)), "of", len(q))
-{"daily": daily, "hourly": hourly, "wind": wind, "lake": lake, "nar": lambda: hima("nar", "2026-03-17T00:00", "2026-03-28T12:00", 30), "rainir": lambda: hima("rainir", "2026-02-18T00:00", "2026-03-04T00:00", 30), "decir": lambda: hima("decir", "2026-12-21T00:00", "2026-12-24T12:00", 20)}[ARG]()
+def full(n, a, b, box):
+    """every real ten-minute picture, cut to a box (west, south, east, north), as small webp files"""
+    import cv2
+    X, Y = nav(); w, so, e, no = box; c = np.s_[int(round((2 - no) / .03)):int(round((2 - so) / .03)), int(round((w - 100) / .03)):int(round((e - 100) / .03))]; os.makedirs(f"{O}/{n[:-1]}", exist_ok=True)
+    def one(t):
+        try: A = np.concatenate([seg(t, s) for s in (5, 6, 7, 8, 9)]); z = cv2.remap(A, X[c], Y[c] - 2200, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); cv2.imwrite(f"{O}/{n[:-1]}/h_{t:%m%d%H%M}.webp", cv2.cvtColor(np.clip((310 - z) / 130 * 255, 0, 255).astype(np.uint8), cv2.COLOR_GRAY2BGR), [cv2.IMWRITE_WEBP_QUALITY, 80]); return 1
+        except Exception as e: print(t, repr(e)[:100], flush=True); return 0
+    ts = steps(a, b, 10)
+    with ThreadPoolExecutor(8) as x: print(n, sum(x.map(one, ts)), "of", len(ts))
+N, R, Q = (104, -37, 164, 1), (108, -40, 158, -2), (112, -48, 162, -22)
+{"daily": daily, "hourly": hourly, "wind": wind, "lake": lake, "n10a": lambda: full("n10a", "2026-03-17T06:00", "2026-03-20T19:50", N), "n10b": lambda: full("n10b", "2026-03-20T20:00", "2026-03-24T09:50", N), "n10c": lambda: full("n10c", "2026-03-24T10:00", "2026-03-28T00:00", N), "r10a": lambda: full("r10a", "2026-02-21T18:00", "2026-02-24T11:50", R), "r10b": lambda: full("r10b", "2026-02-24T12:00", "2026-02-27T12:00", R), "d10a": lambda: full("d10a", "2026-12-21T00:00", "2026-12-24T12:00", Q)}[ARG]()
