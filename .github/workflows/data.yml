@@ -6,13 +6,13 @@ jobs:
   get:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: {fail-fast: false, max-parallel: 8, matrix: {n: [wind, misc, usgs, iceland, hail, hailc, gust, jan1, jan2, feb, night, tex, isa, polo, lala, xmas, atl]}}
+    strategy: {fail-fast: false, max-parallel: 8, matrix: {n: [r10c, d10b]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install -q numpy pillow eccodes h5py opencv-python-headless
-      - run: python data/us.py ${{ matrix.n }}
+      - run: pip install -q numpy pillow pandas pyarrow eccodes opencv-python-headless
+      - run: python data/oz.py ${{ matrix.n }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'us-${{ matrix.n }}', path: out, retention-days: 30}
+        with: {name: 'data-${{ matrix.n }}', path: out, retention-days: 30}
