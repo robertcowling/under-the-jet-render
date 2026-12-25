@@ -157,17 +157,18 @@ def font(kind, size):
     if kind in ("serif", "italic"): return ImageFont.truetype(f"{A}/fonts/InstrumentSerif-{'Regular' if kind == 'serif' else 'Italic'}.ttf", size)
     f = ImageFont.truetype(f"{A}/fonts/Figtree.ttf", size); f.set_variation_by_axes([dict(sans=450, semi=600, bold=700)[kind]]); return f
 
+def _pad(size): return max(40, int(size * .46))      # room for the soft shadow, or its edge shows as a box
 @lru_cache(600)
 def _text(txt, kind, size, colour, anchor, spacing, shadow):
-    f = font(kind, size); L = txt.split("\n"); w = int(max(f.getlength(l) for l in L)) + 80; lh = int(size * spacing); h = lh * len(L) + size + 60
+    f = font(kind, size); L = txt.split("\n"); p = _pad(size); w = int(max(f.getlength(l) for l in L)) + 2 * p; lh = int(size * spacing); h = lh * len(L) + size + 2 * p
     m = Image.new("L", (w, h), 0); d = ImageDraw.Draw(m)
-    for i, l in enumerate(L): d.text(({"l": 40, "m": w / 2, "r": w - 40}[anchor], 30 + i * lh), l, 255, f, anchor={"l": "la", "m": "ma", "r": "ra"}[anchor])
+    for i, l in enumerate(L): d.text(({"l": p, "m": w / 2, "r": w - p}[anchor], p + i * lh), l, 255, f, anchor={"l": "la", "m": "ma", "r": "ra"}[anchor])
     a = np.asarray(m, np.float32) / 255; s = np.clip(cv2.GaussianBlur(a, (0, 0), size * .13 + 4) * 1.9 + cv2.GaussianBlur(a, (0, 0), 2.5) * .8, 0, 1) * shadow
     return a, s, np.asarray(colour, np.float32)
 
 def text(im, xy, txt, kind="sans", size=28, colour=IVORY, alpha=1.0, anchor="l", spacing=1.12, shadow=.78):
     if alpha <= .004 or not txt: return
-    a, s, c = _text(txt, kind, size, tuple(colour), anchor, spacing, shadow); h, w = a.shape; x = xy[0] - {"l": 40, "m": w / 2, "r": w - 40}[anchor]; y = xy[1] - 30; X, Y = int(np.floor(x)), int(np.floor(y)); fx, fy = x - X, y - Y
+    a, s, c = _text(txt, kind, size, tuple(colour), anchor, spacing, shadow); h, w = a.shape; p = _pad(size); x = xy[0] - {"l": p, "m": w / 2, "r": w - p}[anchor]; y = xy[1] - p; X, Y = int(np.floor(x)), int(np.floor(y)); fx, fy = x - X, y - Y
     if fx > .02 or fy > .02: M = np.float32([[1, 0, fx], [0, 1, fy]]); a = cv2.warpAffine(a, M, (w, h), flags=cv2.INTER_LINEAR)
     x0, y0, x1, y1 = max(X, 0), max(Y, 0), min(X + w, W), min(Y + h, H)
     if x1 <= x0 or y1 <= y0: return
