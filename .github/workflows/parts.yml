@@ -6,7 +6,7 @@ jobs:
   part:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    strategy: {fail-fast: false, matrix: {i: [11,13,14,15,16]}}
+    strategy: {fail-fast: false, matrix: {i: [3,4,8,9,10,15,16,18]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
