@@ -1,0 +1,17 @@
+# Fetches open weather data once, so the render jobs and I share one copy.
+name: data
+on: {push: {paths: [data/go.txt]}}
+permissions: {contents: read}
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy: {fail-fast: false, max-parallel: 6, matrix: {n: [obs, gauges, jet, goretti, june, eclipse, aug, oct, train, noon]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy pillow pandas pyarrow eccodes
+      - run: python data/fetch.py ${{ matrix.n }}
+      - uses: actions/upload-artifact@v4
+        with: {name: 'data-${{ matrix.n }}', path: out, retention-days: 30}
