@@ -57,7 +57,7 @@ def seq(a, b, m):
     while a <= b: o.append(a); a += T(minutes=m)
     return o
 UK, AT = ((-32, 42, 20, 66), (4160, 1920)), ((-75, 25, 25, 70), (3000, 1350)); G, I = "mtg_fd:rgb_geocolour", "mtg_fd:ir105_hrfi"
-SAT = dict(goretti=(UK, seq("2026-01-08T00:00", "2026-01-09T12:00", 10)), june=(UK, seq("2026-06-26T03:00", "2026-06-26T21:30", 10)), eclipse=(UK, seq("2026-08-12T14:00", "2026-08-12T21:00", 10)), aug=(UK, seq("2026-08-13T04:00", "2026-08-13T20:00", 10)), oct=(UK, seq("2026-10-22T12:00", "2026-10-24T00:00", 10)), train=(AT, seq("2026-01-24T00:00", "2026-02-06T00:00", 30)), noon=(((-11.5, 49, 3, 61.2), (580, 840)), seq("2026-01-01T12:00", "2026-12-24T12:00", 1440)))
+SAT = dict(gor0=(UK, seq("2026-01-06T12:00", "2026-01-07T23:50", 10)), gor1=(UK, seq("2026-01-09T12:10", "2026-01-09T21:00", 10)), goretti=(UK, seq("2026-01-08T00:00", "2026-01-09T12:00", 10)), june=(UK, seq("2026-06-26T03:00", "2026-06-26T21:30", 10)), eclipse=(UK, seq("2026-08-12T14:00", "2026-08-12T21:00", 10)), aug=(UK, seq("2026-08-13T04:00", "2026-08-13T20:00", 10)), oct=(UK, seq("2026-10-22T12:00", "2026-10-24T00:00", 10)), train=(AT, seq("2026-01-24T00:00", "2026-02-06T00:00", 30)), noon=(((-11.5, 49, 3, 61.2), (580, 840)), seq("2026-01-01T12:00", "2026-12-24T12:00", 1440)))
 def sat(n):
     from PIL import Image, ImageStat
     (bb, wh), ts = SAT[n]
@@ -73,7 +73,7 @@ def sat(n):
             time.sleep(3)
             if k == 2 and n == "noon": u = u.replace("T12:00", "T12:10")
         print("missing", l, t, flush=True); return 0
-    os.makedirs(f"{O}/{n}", exist_ok=True); s = time.time(); L = [(t, G) for t in ts] + ([(t, I) for t in ts] if n in ("goretti", "eclipse", "oct", "june") else [])
+    os.makedirs(f"{O}/{n}", exist_ok=True); s = time.time(); L = [(t, G) for t in ts] + ([(t, I) for t in ts] if n in ("gor0", "gor1", "goretti", "eclipse", "oct", "june") else [])
     with ThreadPoolExecutor(4) as x: ok = sum(x.map(one, L))
     print(n, ok, "of", len(L), round(time.time() - s), "s")
 {"obs": obs, "gauges": gauges, "jet": jet}.get(sys.argv[1], lambda: sat(sys.argv[1]))()
