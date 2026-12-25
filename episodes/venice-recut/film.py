@@ -351,6 +351,17 @@ def clip(i):
     return CLIP["a"][..., ::-1].astype(np.float32)
 @lru_cache(2)
 def clipc(i): return clip(i)
+BR = int((10445 / FPS - G0) * FPS + .01)      # the clip frame where the camera breaks the surface
+@lru_cache(1)
+def breach():
+    v = cv2.VideoCapture(f"{HERE}/sat/gates.mp4"); D = {}
+    for i in range(BR + 14):
+        if not v.grab(): break
+        if i >= BR - 14: D[i] = v.retrieve()[1][..., ::-1].astype(np.float32)
+    return D
+def gateframe(i):
+    if not BR - 9 <= i <= BR + 10: return clipc(i)
+    D = breach(); w = float(ease((i - BR + 9) / 19)); return D[min(i, BR - 3)] * (1 - w) + D[max(i, BR + 4)] * w
 def s_gates(im, t, f):
     s = SC["gates"]; u = float(ease((t - G0 + .1) / 1.0)); m2 = cue("gate1", "mos") - .3
     if u < 1:
@@ -358,7 +369,7 @@ def s_gates(im, t, f):
         for i, g in enumerate(GT[:2]): lay(im, c, g, YELLOW, 6, fade(t, s["start"] + 2.2) * INKA[0], 12, upto=run(t, s["start"] + 2, s["start"] + 4))
         title(im, t, s["start"], "The main gap, at the Lido", "How do they work?", m2 + .1); frame_text(im, "Contains modified Copernicus Sentinel data 2026", a=1 - u)
     if u > 0:
-        a = clipc(int(np.clip((t - G0) * FPS, 0, 959)))
+        a = gateframe(int(np.clip((t - G0) * FPS + .01, 0, 959)))
         if a is not None:
             if a.shape[1] != W: a = cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC)
             a = np.clip((a / 255 - .5) * 1.14 + .5, 0, 1); g = a.mean(2, keepdims=True); a = np.clip(g + (a - g) * 1.16, 0, 1) * 255; im[:] = im * (1 - u) + a * u
@@ -428,6 +439,10 @@ def s_count(im, t, f):
         for n, yrs, xx, col, nm, ny, tt in ((n1, 43, x0, (108, 170, 240), "Thames Barrier", 5.14, tl), (n2, 6.2, x0 + 43 * px + 64, YELLOW, "Venice", 27, tv)):
             q = fade(t, tt - .2) * k; line(im, [(xx, yb + 12), (xx + yrs * px, yb + 12)], IVORY, 4, q * INKA[0]); text(im, (xx + yrs * px / 2, yb + 24), f"{'43 years' if yrs > 9 else '6 years'}", "semi", 32, IVORY, q, "m", shadow=.95); per = int(np.ceil((221 if yrs > 9 else 169) / (43 if yrs > 9 else 6))); cols = 43 if yrs > 9 else 6; pts = [(xx + (i % cols + .5) * (yrs * px / cols), yb - 12 - (i // cols) * 25) for i in range(int(n))]
             if pts: shape(im, lambda M: [cv2.circle(M, tuple(P([p])[0]), 9 * 16, 255, -1, cv2.LINE_AA, 4) for p in pts] and None, col, k * INKA[0], 6)
+            wv = x0 + ((t - b2) * 420) % 2100 - 120
+            for p in pts:
+                g_ = float(np.exp(-((p[0] - wv) / 90) ** 2))
+                if g_ > .06: dot(im, p, 10, IVORY, .75 * g_ * k * INKA[0], glow=5)
             top = yb - 12 - (int(n) // cols) * 25; text(im, (xx + yrs * px / 2, top - 236 if yrs > 9 else top - 0), "", "sans", 20)
             if yrs > 9: big(im, t, (xx + 10, 420), f"{n:.0f}", 220, col, q); text(im, (xx + 24, 640), nm, "semi", 38, IVORY, q, shadow=.95)
             else: big(im, t, (xx - 40, 420), f"{n:.0f}", 220, col, q, "r"); text(im, (xx - 48, 640), nm, "semi", 38, IVORY, q, "r", shadow=.95)
@@ -439,7 +454,7 @@ def s_count(im, t, f):
         for i, (d, _, part, v) in enumerate(LIFT):
             d = dt.date.fromisoformat(d)
             if d < d0: continue
-            x, y = X(d), Y(v); q = float(ease((t - b3 - .2 - (x - 150) / 1560 * 3.2) / .5)); lowt = v < 110; w = fade(t, tn) if not lowt else 0; col = mix((255, 206, 96), (96, 226, 220), float(lowt)); r = 10 + (4 * fade(t, tn) if lowt else 0)
+            x, y = X(d), Y(v); q = float(ease((t - b3 - .2 - (x - 150) / 1560 * 3.2) / .5)); lowt = v < 110; w = fade(t, tn) if not lowt else 0; col = mix((255, 206, 96), (96, 226, 220), float(lowt)); r = 10 + (4 * fade(t, tn) if lowt else 0) + 3.2 * np.sin(t * 2.1 - x * .011) * float(ease((t - b3 - 2) / 2))
             if q > 0: line(im, [(x, 888), (x, 888 + (y - 888) * q)], col, 2, .28 * (1 - .7 * w) * INKA[0]); dot(im, (x, 888 + (y - 888) * q), r, col, (1 - .6 * w) * INKA[0], glow=7)
         text(im, (900, 905), "", "sans", 20); q = fade(t, tn + .3); text(im, (1000, 770), "", "sans", 20); big(im, t, (1090, 246), "Lifted, but the sea stayed under 110", 56, TEAL, q)
         for y_ in (2024, 2025, 2026): x = X(dt.date(y_, 1, 1)); line(im, [(x, 886), (x, 902)], IVORY, 2, k * .7 * INKA[0]); text(im, (x + 170, 908), str(y_), "sans", 28, IVORY, k, "m")
@@ -465,6 +480,8 @@ def s_rise(im, t, f):
         xs, ys = X(yr[on]), Y(MS[on]); XX = np.arange(max(0, int(xs[0])), min(W, int(xs[-1]) + 1)); yy = np.interp(XX, xs, ys); tt = np.interp(XX, xs, tr_[on]); col = MC(tt.astype(np.float32))[0]; YY = np.arange(H, dtype=np.float32)[:, None]; m = np.clip(YY - yy[None] + .5, 0, 1) * (YY < 960); yt = np.interp(XX, xs, Y(tr_[on]))[None]; dd = np.clip((YY - yt + 60) / (1040 - yt), 0, 1); q = (m * (1 - dd) ** 1.1 * .9)[..., None]; r = im[:, XX[0]:XX[-1] + 1]; r[:] = r * (1 - q) + col[None] * q
         for i in range(0, len(xs) - 1): line(im, [(xs[i], ys[i]), (xs[i + 1], ys[i + 1])], tuple(float(z) for z in np.minimum(MC(np.array([tr_[i]], np.float32))[0][0] * 1.1 + 20, 255)), 4, INKA[0])
         line(im, np.stack([xs, Y(tr_[on])], 1), IVORY, 5, .9 * INKA[0], 12); dot(im, (xs[-1], float(Y(tr_[on][-1]))), 11, IVORY, INKA[0], glow=18)
+        if t > a + 7.6 and u < 1:      # a light running up the rising line
+            g_ = ((t - a - 7.6) / 4.2) % 1; j = g_ * (len(xs) - 1); dot(im, (float(np.interp(j, np.arange(len(xs)), xs)), float(np.interp(j, np.arange(len(xs)), Y(tr_[on])))), 15, (255, 206, 120), float(np.sin(np.pi * g_)) * (1 - u) * INKA[0], glow=22)
     title(im, t, a, "Average height of the sea at Venice, every year since 1872" if t < b2 else "Each light is a tide over 110 cm", "The slow rise underneath" if t < b2 else "A higher step") if abs(t - b2) > .25 else None
     k = 1 - u; line(im, [(x0, Y(0)), (x1, Y(0))], IVORY, 2, .5 * k * INKA[0]); text(im, (x0 + 14, Y(0) + 84), "Line: the 1897 mark", "semi", 27, IVORY, k * fade(t, a + 1), shadow=.95); q = fade(t, a + 7.2) * k; big(im, t, (X(2025) - 20, float(Y(37)) - 200), "+37 cm", 150, CORAL, q, "r")
     q = fade(t, cue("rise1", "ocean") - .3) * k; text(im, (300, 330), "The ocean, rising", "semi", 44, CORAL, q, shadow=.95); q = fade(t, cue("rise1", "sinking") - .8) * k; text(im, (300, 392), "The city, sinking", "semi", 44, TEAL, q, shadow=.95)
