@@ -1,0 +1,17 @@
+# A push that changes parts.txt redraws only the parts listed in the matrix here.
+name: parts
+on: {push: {paths: [parts.txt]}}
+permissions: {contents: read}
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy: {fail-fast: false, matrix: {i: [10,11,12]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg
+      - run: python episodes/$(head -1 parts.txt)/film.py --part ${{ matrix.i }} 20 "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        with: {name: 'part-${{ matrix.i }}', path: 'out/*.mp4', retention-days: 3}

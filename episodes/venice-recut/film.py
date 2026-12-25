@@ -378,6 +378,10 @@ def blocks():
     for q in (("land", "sea", "strip", "gate"), ("sea", "strip", "gate"), ("strip", "gate"), ("gate",)): U[len(q)] = np.dstack([C, np.minimum(sum(M[k_].astype(np.int32) for k_ in q), 255).astype(np.uint8)])
     return M, U, np.array([[20, 0, e + 20 * x0 + 10], [0, -20, n - 20 * y0 - 10], [0, 0, 1.0]])
 ZX = 6.5
+@lru_cache(None)
+def shore():
+    M, _, A = blocks(); m = (cv2.GaussianBlur(np.maximum(M["sea"], 0), (0, 0), 2.0) > 127).astype(np.uint8); c = max(cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(float); h, w = m.shape; ok = (c[:, 0] > 2) & (c[:, 0] < w - 3) & (c[:, 1] > 2) & (c[:, 1] < h - 3); k = np.where(~ok)[0]; c = np.roll(c, -k[-1] - 1, 0) if len(k) else c; ok = np.roll(ok, -k[-1] - 1) if len(k) else ok
+    e = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0])); a, b = max(zip(e[::2], e[1::2]), key=lambda q: q[1] - q[0]); q = c[a:b]; q = np.stack([np.convolve(q[:, i], np.ones(9) / 9, "valid") for i in (0, 1)], 1)[::3]; return q @ A[:2, :2].T + A[:2, 2]
 def s_y2022(im, t, f):
     """The sea and the lagoon at their real levels on either side of the gates, over the real picture."""
     s = SC["y2022"]; L = Z["s22"] / 10.; pk = int(np.argmax(L)); te = cue("test1", "173|reached") + .4; h = float(np.interp(t, [s["start"] - .8, te, s["end"] + .8], [pk / 6 - 6.5, pk / 6, pk / 6 + .3])); lv = float(np.interp(h * 6, np.arange(len(L)), L)); lag = 56 + 4 * run(t, s["start"], te); b2 = b0("test2")
@@ -390,6 +394,10 @@ def s_y2022(im, t, f):
             b8 = cv2.blendLinear(b8, q, 1 - m, m); done += 1; continue
         q = cv2.warpPerspective(U[4 - done], c.ground((z - lag) * ZX) @ A, (W, H), flags=cv2.INTER_LINEAR); m = cv2.multiply(cv2.LUT(cv2.extractChannel(q, 3), lut), fg); q = cv2.convertScaleAbs(cv2.cvtColor(q, cv2.COLOR_RGBA2RGB), alpha=.42 + .55 * (z - lag) / 145); b8 = cv2.blendLinear(b8, q, 1 - m, m); z += step
     im[:] = b8
+    q = fade(t, cue("test1", "line") - .5, b2 + 1.5); g = shore(); p, dd = c(g[:, 0], g[:, 1], (lv - lag) * ZX); ok = (dd > c.d * .3) & (p[:, 0] > -400) & (p[:, 0] < W + 400) & (p[:, 1] > -400) & (p[:, 1] < H + 400); e_ = np.flatnonzero(np.diff(np.r_[0, ok.astype(int), 0]))
+    if q > .004:
+        for a_, b_ in zip(e_[::2], e_[1::2]):
+            if b_ - a_ > 3: line(im, p[a_:b_], (236, 252, 255), 5, q * INKA[0], 12, upto=run(t, cue("test1", "line") - .5, cue("test1", "line") + 1.4))
     im *= 1 - SHADE; title(im, t, s["start"], "22 November 2022, heights hugely exaggerated", "The day it had to work"); up = lambda v: (v - lag) * ZX
     def tag(x, y, v, num, lab, a, col=IVORY, size=120, dx=0): p, _ = c(x, y, up(v)); p1 = p + (dx, -90); line(im, [p, p1], IVORY, 3, a * INKA[0]); dot(im, p, 7, IVORY, a * INKA[0], glow=8); big(im, t, (p1[0], p1[1] - size - 52), num, size, col, a, "m"); text(im, (p1[0], p1[1] - 40), lab, "semi", 30, IVORY, a, "m", shadow=.95)
     tag(300300, 5030900, lv, f"{lv:.0f} cm", "the sea at the gates", fade(t, s["start"] + 1.4, b2 + 1.2)); tag(297200, 5030300, lv, f"{lv:.0f} cm", "the sea", fade(t, b2 + 2.2)); q = fade(t, te + .3, b2 + .6); text(im, (66, 206), "173 out in open water:\nthe third highest on record", "semi", 36, YELLOW, q, shadow=.95); tag(VEN[0] + 1200, VEN[1] - 900, lag, "About 60 cm", "in Venice, at the same time", fade(t, cue("test2", "60|sixty") - .3), YELLOW, 130)
