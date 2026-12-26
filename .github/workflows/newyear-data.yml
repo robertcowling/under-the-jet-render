@@ -1,0 +1,23 @@
+# Fetches open model data for the New Year film. The run (YYYYMMDDHH) is the first word of data/newyear.txt.
+name: newyear-data
+on: {push: {branches: [main], paths: [data/newyear.txt]}}
+permissions: {contents: read}
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: {fail-fast: false, matrix: {k: [e0,e1,e2,e3,e4,aifs,gfs,ukmo,hist]}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy requests eccodes h5py opencv-python-headless
+      - run: |
+          R=$(cut -d' ' -f1 data/newyear.txt); K=${{ matrix.k }}; mkdir -p out; cd episodes/new-year-2027
+          case $K in
+            e*) seq 0 3 144 > /tmp/s; seq 150 6 240 >> /tmp/s; awk "NR%5==${K#e}" /tmp/s | xargs -P 3 -I{} python ens.py $R {} ../../out;;
+            hist) python rivals.py hist 2027010100 ../../out;;
+            *) python rivals.py $K $R ../../out;;
+          esac; ls -la ../../out
+      - uses: actions/upload-artifact@v4
+        with: {name: 'ny-${{ matrix.k }}', path: 'out/*.npz', retention-days: 3}
