@@ -1,18 +1,22 @@
-# Fetches open weather data once, so the render jobs and I share one copy.
+# Draws the world film in pieces on the free runners. The satellite pictures come from this repository's own earlier runs, the rest from the release "world-data".
 name: world
 on: {push: {paths: [data/world.txt]}}
-permissions: {contents: read}
+permissions: {contents: read, actions: read}
 jobs:
-  get:
+  bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
-    strategy: {fail-fast: false, max-parallel: 8, matrix: {n: [ata2]}}
+    timeout-minutes: 90
+    env: {GH_TOKEN: '${{ github.token }}'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: pip install -q numpy pillow eccodes h5py opencv-python-headless rasterio
-      - run: python data/world.py ${{ matrix.n }}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
+      - run: |
+          mkdir -p cache/gl/world/dl out; gh release download world-data -p world.zip && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
+          gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
+          for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
+      - run: python data/bench.py
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: 'world-${{ matrix.n }}', path: out, retention-days: 30}
+        with: {name: bench, path: out, retention-days: 3}
