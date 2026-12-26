@@ -78,7 +78,7 @@ def path(keys):
     def at_(t): v = f(np.clip(t, k[0, 0], k[-1, 0])); return Cam(v[0], v[1], np.exp(v[2]), v[3], v[4])
     return at_
 def frame_text(im, src, when=None, a=1.0):
-    text(im, (64, 1010), "Under the Jet", "serif", 32, IVORY, .9 * a, shadow=.95); text(im, (246, 1018), src, "sans", 21, MUTED, .95 * a, shadow=.95)
+    text(im, (64, 1018), src, "sans", 21, MUTED, .95 * a, shadow=.95)
     if when: text(im, (W - 64, 54), when, "semi", 30, IVORY, a, "r", shadow=.95)
 def title(im, t, s, kicker, head, hold=None, size=88): a = fade(t, s + .5, hold or 1e9, .7); text(im, (66, 52), kicker, "semi", 27, APRICOT, a, shadow=.95); text(im, (62, 84), head, "serif", size, IVORY, a, spacing=1.0, shadow=.95)
 def bg(im, a=(12, 16, 46), b=(34, 34, 84)): yy = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]; im[:] = np.array(a, np.float32) * (1 - yy) + np.array(b, np.float32) * yy
@@ -349,10 +349,10 @@ def s_next(im, t, f):
         k = fade(t, lt[n]); big(im, t, (x0, 190), n, 110, IVORY, fade(t, s0)); text(im, (x0 + 4, 330), f"{cnt} of 51 bring snow", "semi", 40, ICE, k, shadow=.95)
     screen(im, (120, 160, 220), D_); screen(im, IVORY, L); im += cv2.GaussianBlur(L, (0, 0), 12)[..., None] * np.array((90, 130, 190), np.float32) * 1.3; np.clip(im, 0, 255, im); title(im, t, a, "Snow falling on New Year's Eve", "", size=60); frame_text(im, "ECMWF ensemble, run on Christmas Eve night: at least 3 mm of fresh snow on 31 December")
 def s_close(im, t, f):
-    a, b, z = SC["close"]["start"], b0("end2"), SC["close"]["end"]; q = cue("end1", "climb|prepared") - .9; ed = cue("end2", "jet") - .7
+    a, b, z = SC["close"]["start"], b0("end2"), SC["close"]["end"]; q = cue("end1", "climb|prepared") - .9
     def A(o): c = camp([(a - 1, 20, 61, 1.6, -6, 22), (q + 1, 28, 57, 1.6, 2, 26)])(t); europe(o, c, snow(24)); spot(o, c, 26.5, 63.6, "Finland", "", fade(t, cue("end1", "finns") - .3), 190, -20, NAVY, 90); spot(o, c, 37.6, 55.8, "Moscow", "", fade(t, cue("end1", "moscow") - .3), 80, -80, NAVY, 90)
     def B(o): e = eyes([(q - 1, 16.4, 16.2, 2.5, 214, 330), (b, 16.7, 18.2, 2.3, 204, 380), (z + 1, 16.6, 23.4, 1.75, 185, 560)])(t); kitz(o, e, t); weather(o, e, t, 1.0)
-    cross(im, float(ease((t - q + .3) / 1.4)), A, B); k = fade(t, cue("end2", "which") - .3, ed); big(im, t, (W / 2, 84), "Which white Christmas do you remember?", 104, IVORY, k, "m"); k = fade(t, ed + .1); big(im, t, (W / 2, 190), "Under the Jet", 200, IVORY, k, "m"); frame_text(im, IMS if t < q else KS)
+    cross(im, float(ease((t - q + .3) / 1.4)), A, B); k = fade(t, cue("end2", "which") - .3); big(im, t, (W / 2, 84), "Which white Christmas do you remember?", 104, IVORY, k, "m"); frame_text(im, IMS if t < q else KS)
 
 FN = {k[2:]: v for k, v in list(globals().items()) if k.startswith("s_")}; XF = 1.3; SAME = set()
 GRAIN = np.random.default_rng(1).normal(0, 1.1, (H + 64, W + 64, 1)).astype(np.float32)
