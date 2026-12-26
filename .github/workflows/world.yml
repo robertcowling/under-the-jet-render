@@ -51,3 +51,20 @@ jobs:
       - run: python episodes/world-2026/film.py --part ${{ matrix.i }} 44 out
       - uses: actions/upload-artifact@v4
         with: {name: 'part-${{ matrix.i }}', path: 'out/*.mp4', retention-days: 5}
+  check:
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install -q numpy opencv-python-headless imageio-ffmpeg
+      - run: |
+          mkdir -p parts check; for r in 51922346110 51923127745 ${{ github.run_id }}; do gh run download $r -p 'part-*' -D dl_$r -R ${{ github.repository }}; cp dl_$r/*/part_*.mp4 parts/; done
+          ls parts | wc -l; for f in parts/part_*.mp4; do echo "file '$PWD/$f'"; done > list.txt; F=$(python -c "import imageio_ffmpeg as i; print(i.get_ffmpeg_exe())"); "$F" -v error -f concat -safe 0 -i list.txt -c copy film.mp4
+          python data/scan.py film.mp4 check/scan.npz
+          for p in 1 2; do "$F" -y -v error -i film.mp4 -vf scale=1280:720:flags=lanczos -r 30 -c:v libx264 -preset slow -b:v 275k -pix_fmt yuv420p -pass $p -an $([ $p = 1 ] && echo "-f null -" || echo check/phone.mp4); done
+      - uses: actions/upload-artifact@v4
+        with: {name: check, path: check, retention-days: 3}
