@@ -6,7 +6,7 @@ jobs:
   get:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: {fail-fast: false, max-parallel: 8, matrix: {n: [twin, sinv, aug, kaani, tris, gm1, gm2, gm3, pir, ata, places, places2, places3, gibs]}}
+    strategy: {fail-fast: false, max-parallel: 8, matrix: {n: [ata2]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
