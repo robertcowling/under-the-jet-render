@@ -7,13 +7,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 150
     env: {GH_TOKEN: '${{ github.token }}'}
-    strategy: {fail-fast: false, max-parallel: 18, matrix: {i: [8,9,24,25]}}
+    strategy: {fail-fast: false, max-parallel: 18, matrix: {i: [0]}}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
-      - run: gh release download europe-data -p "europe*.zip" && unzip -q europe.zip && unzip -qo europe2.zip && rm europe*.zip
+      - run: gh release download europe-data -p "europe*.zip" && unzip -q europe.zip && unzip -qo europe2.zip && unzip -qo europe3.zip && rm europe*.zip
       - run: python episodes/eu-2026/film.py --part ${{ matrix.i }} 48 "$PWD/out"
       - uses: actions/upload-artifact@v4
         with: {name: 'eu-${{ matrix.i }}', path: 'out/*.mp4', retention-days: 3}

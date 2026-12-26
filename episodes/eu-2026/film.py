@@ -203,8 +203,20 @@ def staffs(): return cv2.resize(cv2.GaussianBlur(staff().astype(np.float32), (0,
 # ═════════════ scenes ═════════════
 S_ = lambda n: SC[n]["start"]; Z_ = lambda n: SC[n]["end"]
 def dated(im, t, a, d, small): text(im, 78, 72, small, "s", 32, SAND, fade(t, a + .4)); text(im, 72, 112, day(24 * int(d + .02) + 1), "d", 100, IVORY, fade(t, a + .4))
+H1, H2 = 3.55, 4.72                                             # the dive reaches the city; the gauge
+def fall(t):
+    """one unbroken fall: Budapest stays the target, and the view closes on it as the height drops"""
+    c = path([(-2, 0, 0, 5300, 14, -4, 36, 0, 0), (1.45, 0, 0, 4500, 18, 0, 36, 0, 0), (3.75, 0, 0, 60, 8, 8, 36, 0, 0), (6, 0, 0, 60, 8, 8, 36, 0, 0)], .42)(t); w = (c.dist - 60) / 4600; k = c.key; return Cam(19.045 - 11 * w, 47.495 + 3.0 * w, *k[2:])
+def dive(t):
+    """the cover's view on the first frame, the real jet of 2 October, then straight down to the Danube at Budapest"""
+    A = air("jet_oct2", 0, stamp("10020900"), 5.0, 6, 15000, 230, 90, 330., (-50, 55, 24, 74), 5, 10.); c = fall(t); d = np.log(c.dist); near = float(ease((np.log(3600) - d) / 1.1)); base("cen", c, g=.5, lights=1.05, satmix=near, night=1.5, world=.70, tint=(.80, .78, .95), haze=1.1); river(c, "danube", t + 1.2, 1.5 * near * float(ease((d - np.log(120)) / .7)), width=.0058); A.draw(G, c, t * 60, JET, gain=.50 * float(ease((d - np.log(900)) / 1.1)), width=.0022, floor=14, full=78); im = G.end(bloom=.95, th=.45, vig=.35, sat=1.12); credit(im, "Wind: NOAA GFS, 2 October 2026. " + NL); return im
+def city(t): photo("budapest_0930", .50, .50, .96, .508, .47, .30, float(out((t - H1 + .2) / 2.2)) * .8, dim=.86); im = G.end(bloom=.3, th=.9, vig=.6); credit(im, "Budapest, 30 September 2026. " + S2); return im
+def dip(t):
+    z = b0("hook2") - .2; u = float(ease((t + 1) / (z + 2.5))); ruler(t, -2, mix(17, 7, u), mix(15.5, 12.5, u), .42); im = G.end(bloom=.5, th=.7, vig=.55); text(im, 140, 300, "−2 cm", "d", 400, IVORY, fade(t, cue("hook1", "minus") - .2, 99, .3)); credit(im, "The river gauge at Budapest, drawn to scale. Reading: Hungarian water service"); return im
 def hook(t):
-    z = b0("hook2") - .2; u = float(ease((t + 1) / (z + 2.5))); ruler(t, -2, mix(17, 7, u), mix(15.5, 12.5, u), .42); im = G.end(bloom=.5, th=.7, vig=.55); rise(im, t, .25, cue("hook1", "minus") - .5, 150, 470, "The Danube", "d", 210, IVORY); rise(im, t, .6, cue("hook1", "minus") - .5, 160, 750, "Budapest, 2 October 2026", "s", 50, IVORY, by=12); text(im, 140, 300, "−2 cm", "d", 400, IVORY, fade(t, cue("hook1", "minus") - .2, 99, .3)); credit(im, "The river gauge at Budapest, drawn to scale. Reading: Hungarian water service"); return im
+    S = [(0, dive, 0), (H1, city, .3), (H2, dip, .3)]; i = max(k for k, s in enumerate(S) if t >= s[0] - s[2] / 2); a, fn, d = S[i]; im = fn(t)
+    if d and t < a + d / 2: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, S[i - 1][1](t), 1 - u, 0)
+    k = cue("hook1", "budapest"); rise(im, t, .12, k - .35, 1280, 180, "2 October 2026", "d", 230, IVORY, "m"); rise(im, t, k - .1, H2 - .2, 1280, 180, "Budapest", "d", 300, IVORY, "m"); return im
 def hook2(t):
     a, z = b0("hook2") - .2, b0("hook3") - .25; photo("budapest_0930", .50, .50, .92, .505, .47, .50, (t - a) / (z - a), dim=.80); im = G.end(bloom=.3, th=.9, vig=.7); k = cue("hook2", "they've|they") - .2; rise(im, t, a + .2, k, 1280, 520, "Less than nothing", "d", 230, IVORY, "m"); rise(im, t, k + .1, 999, 72, 110, "200 years of readings", "d", 130, IVORY); rise(im, t, cue("hook2", "dropped") - .2, 999, 80, 290, "and never one below the bottom", "s", 46, IVORY, by=12); credit(im, "Budapest, 30 September 2026. " + S2); return im
 def h42(t):
@@ -325,7 +337,6 @@ CUT = [(0, hook, 0), (b0("hook2") - .2, hook2, 0), (b0("hook3") - .25, h42, 0), 
 def frame(f):
     t = f / FPS; i = max(k for k, c in enumerate(CUT) if t >= c[0] - (c[2] / 2)); a, fn, d = CUT[i]; im = fn(t)
     if d and t < a + d / 2: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, CUT[i - 1][1](t), 1 - u, 0)
-    if t < .5: im = (im * float(ease(t / .35 + .25))).astype(np.uint8)
     return im
 if __name__ == "__main__":
     k = sys.argv[1]

@@ -110,7 +110,29 @@ def gibs():
         if z: open(f"{O}/gibs/{j[0]}", "wb").write(z)
         return bool(ok)
     with ThreadPoolExecutor(6) as x: r = list(x.map(one, job)); print("gibs", sum(r), "of", len(job), [j[0] for j, k in zip(job, r) if not k][:20])
-J = dict(twin=lambda: hima("twin", "2026-04-04T00:00", "2026-04-13T00:00", 10, (130, -24, 182, 26), .04), sinv=lambda: (target("sinv", "2026-04-11T20:30", "2026-04-12T08:30", (145.5, 5.5, 156.5, 15.5), .007, 3), target("sinh", "2026-04-13T18:00", "2026-04-14T18:00", (140, 10, 152, 21), .02, 13), target("sinw", "2026-04-13T20:30", "2026-04-14T08:30", (140.5, 10, 151.5, 20), .007, 3)), aug=lambda: hima("aug", "2026-08-01T00:00", "2026-09-01T00:00", 60, (104, 0, 180, 46), .05),
+def colour(n, a, b, m, box, q):
+    """Himawari in natural colour: red, green and blue light, the blue of the air itself taken out"""
+    import cv2
+    lo, la = np.meshgrid(np.arange(box[0] + q / 2, box[2], q), np.arange(box[3] - q / 2, box[1], -q)); os.makedirs(f"{O}/{n}", exist_ok=True); r = np.radians; k = {1: ("R10", 2, .185), 2: ("R10", 2, .137), 3: ("R05", 4, .056), 4: ("R10", 2, .016)}
+    def sun(t):
+        d = (t - D(2026, 1, 1)).total_seconds() / 86400; g = 2 * np.pi * d / 365; dec = .006918 - .399912 * np.cos(g) + .070257 * np.sin(g) - .006758 * np.cos(2 * g) + .000907 * np.sin(2 * g); eq = 229.18 * (.000075 + .001868 * np.cos(g) - .032077 * np.sin(g) - .014615 * np.cos(2 * g) - .040849 * np.sin(2 * g)); return dec, (12 - (t.hour + t.minute / 60) - eq / 60) * 15
+    U = lambda lo_, la_: np.stack([np.cos(la_) * np.cos(lo_), np.cos(la_) * np.sin(lo_), np.sin(la_)], -1)
+    P = U(r(lo), r(la)); V = 6.611 * U(r(140.7), 0.) - P; V /= np.linalg.norm(V, axis=-1, keepdims=True); mu = (P * V).sum(-1)
+    def one(t):
+        if t.hour in (2, 14) and t.minute == 40: return 0
+        try:
+            dec, sl = sun(t); S = U(r(sl), dec); m0 = P @ S; c = np.clip(m0, .06, 1); cs = -(V @ S); F = {}
+            for b, (res, z, tau) in k.items():
+                f = 20466275 * z; off = 2750 * z + .5; X, Y = ahi(lo, la, 140.7, f, f, off, off); n_ = 550 * z; s0, s1 = int((Y.min() - 2) // n_), int((Y.max() + 2) // n_)
+                A = np.concatenate([hsd(bz2.decompress(get(f"https://noaa-himawari9.s3.amazonaws.com/AHI-L1b-FLDK/{t:%Y/%m/%d/%H%M}/HS_H09_{t:%Y%m%d_%H%M}_B{b:02d}_FLDK_{res}_S{s + 1:02d}10.DAT.bz2", n=3)))[0] for s in range(s0, s1 + 1)]); st = q * 111 * z / 2
+                if st > 1.6: A = cv2.GaussianBlur(np.nan_to_num(A), (0, 0), .4 * st)
+                v = cv2.remap(np.nan_to_num(A), X, Y - n_ * s0, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); ray = .75 * (1 + cs ** 2) * (1 - np.exp(-tau * (1 / mu + 1 / c))) / (4 * (mu + c)); F[b] = np.clip(v / c - ray * .9, 0, 1.4)
+            g = .88 * F[2] + .12 * F[4]; a_ = np.stack([F[1], g, F[3]], -1) * np.clip(m0 / .22, 0, 1)[..., None] ** .8; a_ = np.clip(a_ * 1.05, 0, 1); a_ = a_ ** (1 / 2.0); a_ = a_ + (a_ - .5) * .12
+            cv2.imwrite(f"{O}/{n}/c_{t:%m%d%H%M%S}.webp", np.clip(a_ * 255, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, 88]); print(t, float(a_.mean()), flush=True); return 1
+        except Exception as e: print(t, repr(e)[:120], flush=True); return 0
+    ts = every(a, b, m)
+    with ThreadPoolExecutor(3) as x: print(n, sum(x.map(one, ts)), "of", len(ts), lo.shape, flush=True)
+J = dict(haze=lambda: colour("haze", "2026-10-13T22:40", "2026-10-14T10:40", 10, (98, -6, 120, 8), .0075), wide=lambda: s2("snowW", (-68.5, -23.6, -67.3, -22.6), ("2026-08-04", "2026-08-21"), 6000, 60, 8), twin=lambda: hima("twin", "2026-04-04T00:00", "2026-04-13T00:00", 10, (130, -24, 182, 26), .04), sinv=lambda: (target("sinv", "2026-04-11T20:30", "2026-04-12T08:30", (145.5, 5.5, 156.5, 15.5), .007, 3), target("sinh", "2026-04-13T18:00", "2026-04-14T18:00", (140, 10, 152, 21), .02, 13), target("sinw", "2026-04-13T20:30", "2026-04-14T08:30", (140.5, 10, 151.5, 20), .007, 3)), aug=lambda: hima("aug", "2026-08-01T00:00", "2026-09-01T00:00", 60, (104, 0, 180, 46), .05),
   kaani=lambda: wms("kaani", "msg_iodc:ir108", "2026-12-04T00:00", "2026-12-12T00:00", 15, (62, -16, 98, 16), 2000, 1778), tris=lambda: wms("tris", "msg_fes:ir108", "2026-07-05T12:00", "2026-07-08T12:00", 15, (-35, -52, 5, -24), 1800, 1260), gm1=lambda: globe("gm1", "2026-04-02T00:00", "2026-04-14T00:00"), gm2=lambda: globe("gm2", "2026-12-02T00:00", "2026-12-14T00:00"), gm3=lambda: globe("gm3", "2026-08-01T00:00", "2026-08-12T00:00"),
   pir=lambda: abi(19, "F", 13, "2026-12-09T00:00", "2026-12-12T12:00", (-95, -20, -65, 8), .025, "pir"), ata=lambda: abi(19, "F", 13, "2026-08-02T00:00", "2026-08-08T00:00", (-95, -42, -60, -14), .03, "ata"), ata2=lambda: abi(19, "F", 13, "2026-08-09T00:00", "2026-08-14T06:00", (-95, -42, -60, -14), .03, "ata2"), places=places, places2=places2, places3=places3, gibs=gibs)
 J[ARG]()
