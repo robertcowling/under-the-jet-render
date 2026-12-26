@@ -25,7 +25,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
       - run: |
           get() { for k in 1 2 3; do "$@" && return 0; sleep 15; done; return 1; }
-          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
+          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && get gh release download world-data -p world2.zip --clobber && unzip -q -o world2.zip -d cache/gl/world && rm world2.zip && python data/unpack.py; cd cache/gl/world/dl
           get gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
           for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do get gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
       - run: python episodes/world-2026/film.py --stills out ${{ needs.plan.outputs.look }}
@@ -45,7 +45,7 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
       - run: |
           get() { for k in 1 2 3; do "$@" && return 0; sleep 15; done; return 1; }
-          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
+          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && get gh release download world-data -p world2.zip --clobber && unzip -q -o world2.zip -d cache/gl/world && rm world2.zip && python data/unpack.py; cd cache/gl/world/dl
           get gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
           for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do get gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
       - run: python episodes/world-2026/film.py --part ${{ matrix.i }} 44 out
@@ -62,7 +62,7 @@ jobs:
         with: {python-version: '3.12'}
       - run: pip install -q numpy opencv-python-headless imageio-ffmpeg
       - run: |
-          mkdir -p parts check; for r in 51922346110 51923127745 51933466440 ${{ github.run_id }}; do gh run download $r -p 'part-*' -D dl_$r -R ${{ github.repository }}; cp dl_$r/*/part_*.mp4 parts/; done
+          mkdir -p parts check; for r in 51922346110 51923127745 51933466440 51939574896 ${{ github.run_id }}; do gh run download $r -p 'part-*' -D dl_$r -R ${{ github.repository }}; cp dl_$r/*/part_*.mp4 parts/; done
           ls parts | wc -l; for f in parts/part_*.mp4; do echo "file '$PWD/$f'"; done > list.txt; F=$(python -c "import imageio_ffmpeg as i; print(i.get_ffmpeg_exe())"); "$F" -v error -f concat -safe 0 -i list.txt -c copy film.mp4
           python data/scan.py film.mp4 check/scan.npz
           for p in 1 2; do "$F" -y -v error -i film.mp4 -vf scale=1280:720:flags=lanczos -r 30 -c:v libx264 -preset slow -b:v 275k -pix_fmt yuv420p -pass $p -an $([ $p = 1 ] && echo "-f null -" || echo check/phone.mp4); done

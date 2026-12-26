@@ -12,6 +12,7 @@ H = int(os.environ.get("UTJ_H", 1440)); W = H * 16 // 9; FPS = 60; TM = json.loa
 import moderngl as M
 import utj.gl as _g                                 # my own copy of the Earth shader: colour is read with a gradient that does not jump where the map joins itself
 _g.EARTH = _g.EARTH.replace("vec3 C=pow(texture(sat,u).rgb,vec3(2.2));", "vec2 ux=dFdx(u),uy=dFdy(u); if(abs(ux.x)>.5)ux=vec2(0.); if(abs(uy.x)>.5)uy=vec2(0.); vec3 C=pow(textureGrad(sat,u,ux,uy).rgb,vec3(2.2));"); assert "textureGrad(sat" in _g.EARTH
+_g.EARTH = _g.EARTH.replace("uniform float wipe,ecm,lights;", "uniform float wipe,ecm,lights,near3; uniform sampler2D sat3; uniform vec4 bb3;").replace("  float mu=dot(up,sun);", "  if(near3>0.){ vec2 v=vec2((l.x-bb3.x)/(bb3.z-bb3.x),(bb3.w-l.y)/(bb3.w-bb3.y)); if(v.x>0.&&v.x<1.&&v.y>0.&&v.y<1.) W=mix(W,pow(texture(sat3,v).rgb,vec3(2.2)),ins(v)*near3); }\n  float mu=dot(up,sun);"); assert "near3)" in _g.EARTH   # a second, wider map round the first
 G = GL(W, H, float(os.environ.get("UTJ_SS", 1.0)))
 def cue(b, w, n=0): return [x[0] for x in BT[b]["words"] if x[2].lower().strip(".,?!") in w.split("|")][n]
 def b0(b): return BT[b]["start"]
@@ -127,24 +128,29 @@ def daylight(n, c, h, relief=2.2):
     G.earth(c, bb=B, sun=xyz(c.lon + (60 if i < len(f) / 2 else -60), c.lat + 10), sunk=.28, relief=relief, haze=.7, night=0, world=.30, steps=110, tint=(.8, .88, 1.1)); return T[i]
 # ── ground pictures ──
 @lru_cache(2)
-def pic(n): return cv2.imread(f"{DATA}/x/{n}.jpg")[..., ::-1]
+def pic(n): return cv2.imread(f"{DATA}/x/{n}.jpg" if ":" not in n else hazes()[int(n[5:])])[..., ::-1]
 PHOTO = """#version 330
-in vec2 q; out vec4 o; uniform sampler2D t; uniform vec4 v; uniform float dim,scrim,lod; uniform vec3 tone;
+in vec2 q; out vec4 o; uniform sampler2D t,msk; uniform vec4 v; uniform float dim,scrim,lod,wav,tm; uniform vec2 drift; uniform vec3 tone;
+float hs(vec2 p){p=fract(p*vec2(.1031,.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y)-.5;}
 vec3 T(vec2 u){return textureLod(t,u,lod).rgb;}
-void main(){ vec2 p=vec2(q.x*.5+.5,.5-q.y*.5), sz=vec2(textureSize(t,0))/exp2(floor(lod+.001)); vec2 u=v.xy+p*v.zw, x=u*sz-.5, f=fract(x), b=(floor(x)+.5)/sz, d=1./sz; vec3 c;
+void main(){ vec2 p=vec2(q.x*.5+.5,.5-q.y*.5), sz=vec2(textureSize(t,0))/exp2(floor(lod+.001)); vec2 u=v.xy+p*v.zw; float gl=1.; if(wav>0.){ vec2 S=vec2(textureSize(t,0)); u-=texture(msk,u).g*drift*tm/S; float k=texture(msk,u).r; vec2 z=u*S; vec2 r=vec2(z.x*.80+z.y*.60,-z.x*.60+z.y*.80); float a=ns(vec2(r.x/9.,r.y/26.)+vec2(tm*1.5,tm*.2)),b=ns(vec2(r.x/23.,r.y/60.)+vec2(tm*.9,-tm*.15)),e=ns(vec2(r.x/4.5,r.y/11.)+vec2(tm*2.4,tm*.4)); u+=k*wav*vec2(a+b,b-e)*1.5/S; gl=1.+k*wav*(.16*a+.13*b+.12*e); }
+ vec2 x=u*sz-.5, f=fract(x), b=(floor(x)+.5)/sz, d=1./sz; vec3 c;
  if(lod>.8) c=textureLod(t,u,lod).rgb; else { vec2 w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w=w1+w2,m=w2/w; vec2 A=b-d,B=b+m*d,C=b+2.*d; c=(T(vec2(B.x,A.y))*w.x*w0.y+T(vec2(A.x,B.y))*w0.x*w.y+T(B)*w.x*w.y+T(vec2(C.x,B.y))*w3.x*w.y+T(vec2(B.x,C.y))*w.x*w3.y)/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y); }
- float a=min((1.-clamp(p.x/.75,0.,1.))*(1.-clamp(p.y/.55,0.,1.))*1.35,.9); a=pow(a,.8)+.55*clamp((p.y-.86)/.14,0.,1.); o=vec4(pow(clamp(c,0.,1.),vec3(2.2))*dim*tone*(1.-scrim*a),0.); }"""
+ float a=min((1.-clamp(p.x/.75,0.,1.))*(1.-clamp(p.y/.55,0.,1.))*1.35,.9); a=pow(a,.8)+.55*clamp((p.y-.86)/.14,0.,1.); o=vec4(pow(clamp(c,0.,1.),vec3(2.2))*dim*tone*gl*(1.-scrim*a),0.); }"""
 G.pf = G.c.program(vertex_shader=VS, fragment_shader=PHOTO); G.va[G.pf] = G.c.simple_vertex_array(G.pf, G.q, "p"); G.picname = None
 def inside(n, *m):
     """keep both ends of a move on the photograph: outside it there is nothing to show"""
     h, w = pic(n).shape[:2]; k = w / h * 9 / 16; o = []
     for x, y, v in (m[:3], m[3:6]): v = min(v, .998, .998 / k); o += [float(np.clip(x, v / 2 + .001, .999 - v / 2)), float(np.clip(y, v * k / 2 + .001, .999 - v * k / 2)), v]
     return o
-def photo(n, x0, y0, w0, x1, y1, w1, u, dim=1.0, tone=(1, 1, 1), scrim=.55):
+def photo(n, x0, y0, w0, x1, y1, w1, u, dim=1.0, tone=(1, 1, 1), scrim=.55, live=None):
     """a slow, sub-pixel move over one photograph, on the graphics chip: centre and width, as parts of the picture. The top left is shaded a little, for the words"""
     x0, y0, w0, x1, y1, w1 = inside(n, x0, y0, w0, x1, y1, w1)
     if G.picname != n: a = pic(n); G.texture("pic", a, mip=True); G.picname = n
-    h, w = pic(n).shape[:2]; vw = float(np.exp(mix(np.log(w0), np.log(w1), u))); vh = vw * w / h * 9 / 16; x = mix(x0, x1, u) - vw / 2; y = mix(y0, y1, u) - vh / 2; G.begin(); G.T["pic"].use(0); G.set(G.pf, t=0, v=(x, y, vw, vh), dim=float(dim), scrim=float(scrim), tone=tone, lod=float(max(0, np.log2(vw * w / G.W)))); G.va[G.pf].render(M.TRIANGLE_STRIP)
+    h, w = pic(n).shape[:2]; vw = float(np.exp(mix(np.log(w0), np.log(w1), u))); vh = vw * w / h * 9 / 16; x = mix(x0, x1, u) - vw / 2; y = mix(y0, y1, u) - vh / 2; G.begin(); G.T["pic"].use(0)
+    if live: G.texture("msk%s" % n, living(n)) if "msk%s" % n not in G.T else None; G.T["msk%s" % n].use(1)
+    G.set(G.pf, t=0, msk=1, wav=float(live[1] if live else 0), tm=float(live[0] if live else 0), drift=live[2] if live else (0, 0), v=(x, y, vw, vh), dim=float(dim), scrim=float(scrim), tone=tone, lod=float(max(0, np.log2(vw * w / G.W)))); G.va[G.pf].render(M.TRIANGLE_STRIP)
 def where_(n, x0, y0, w0, x1, y1, w1, u):
     x0, y0, w0, x1, y1, w1 = inside(n, x0, y0, w0, x1, y1, w1); h, w = pic(n).shape[:2]; v = np.exp(mix(np.log(w0), np.log(w1), u)); return lambda x, y: ((x - mix(x0, x1, u)) / v * 2560 + 1280, (y - mix(y0, y1, u)) * h / w / v * 2560 + 720)
 def shot(n, a, z, t, *m, **k): photo(n, *m, float(np.clip((t - a) / (z - a), 0, 1.0)), **k); return G.end(bloom=.22, th=.97, vig=.45, sat=1.08, con=.18)
@@ -230,20 +236,90 @@ def big(im, t, a, z, x, y, txt, sub="", s=230, col=IVORY, an="l", gap=None):
 def date(im, t, a, h, txt=None): text(im, 2488, 72, txt or day(h), "d", 66, IVORY, fade(t, a), "r")
 E9 = 999
 # ═════════════ scenes ═════════════
+# ── the opening: the cover's view, then one fall to the desert ──
+HZ = "14 October, a picture every ten minutes: Himawari-9, Japan Meteorological Agency, via NOAA"; SM = ". Ships set moving, faster than life"
+W3 = (-88, -32, -64, -18); WW = (-68.5, -23.6, -67.3, -22.6); H_SNOW = cue("hook1", "snowed")
+@lru_cache(None)
+def terrain():
+    z = np.load(f"{DATA}/misc/dem_ata.npz"); d = z["dem"].astype(np.float32); n = 256 * 2 ** int(z["z"]); w, h = 2400, 2000; lo = WW[0] + (np.arange(w) + .5) / w * (WW[2] - WW[0]); la = WW[3] - (np.arange(h) + .5) / h * (WW[3] - WW[1]); X, Y = np.meshgrid((lo + 180) / 360 * n - int(z["ox"]) - .5, (1 - np.arcsinh(np.tan(np.radians(la))) / np.pi) / 2 * n - int(z["oy"]) - .5); return cv2.GaussianBlur(cv2.remap(d, X.astype(np.float32), Y.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), (0, 0), .9) - 2250
+@lru_cache(None)
+def around():
+    """the wider desert, its colour brought to that of the close picture"""
+    b = W3; a = world("ata_bm").astype(np.float32); a = np.concatenate([np.zeros_like(a), a], 1); h, w = a.shape[:2]; x0, x1 = [int((l - b[0]) / (b[2] - b[0]) * w) for l in (WW[0], WW[2])]; y0, y1 = [int((b[3] - l) / (b[3] - b[1]) * h) for l in (WW[3], WW[1])]; d = cv2.resize(pic("wide_dry"), (x1 - x0, y1 - y0), interpolation=cv2.INTER_AREA).astype(np.float32); g = d.mean((0, 1)) / a[y0:y1, x0:x1].mean((0, 1)); f = anom(stamp("12150000")).astype(np.float32); lo = b[0] + (np.arange(w) + .5) / w * (b[2] - b[0]); la = b[3] - (np.arange(h) + .5) / h * (b[3] - b[1]); q = f.shape[1] / 360; X, Y = np.meshgrid(((lo % 360) * q - .5).astype(np.float32), ((90 - la) * q - .5).astype(np.float32)); v = cv2.remap(f, X, Y, cv2.INTER_CUBIC); L_, l0, l1 = AN; hot = L_[np.clip((v - l0) / (l1 - l0) * 1023, 0, 1023).astype(int)] * .8
+    k = (a.max(2) < 34).astype(np.uint8); n_, Lb, st, _ = cv2.connectedComponentsWithStats(k); k = (Lb == 1 + int(np.argmax(st[1:, 4]))).astype(np.uint8); k[:, int(w * .78):] = 0; sea_ = cv2.GaussianBlur(cv2.dilate(k, np.ones((5, 5), np.uint8)).astype(np.float32), (0, 0), 1.5)[..., None]; a = a * (g * (1 - sea_)) + hot * sea_; return np.clip(a, 0, 255).astype(np.uint8)
+def snowland(c, wipe=-.9, relief=1.5):
+    """the real pictures of 5 and 20 August laid over the real mountains"""
+    if "sat3" not in G.T: G.texture("sat3", around())
+    if G.satname != "snowland": G.satellite("snowland", pic("wide_snow"), terrain() / 12000.); G.texture("sat2", pic("wide_dry"))
+    G.T["sat3"].use(6); G.set(G.pe, sat3=6, bb3=W3, near3=1.0)
+    G.earth(c, bb=WW, relief=relief, sunk=.75, expo=.9, sun=xyz(c.lon - 14, 24), haze=.55, world=.5, steps=220 if c.dist < 200 else 90, tint=(1, .9, .85), wipe=wipe); G.set(G.pe, near3=0.0)
+def done(cr): im = G.end(bloom=.22, th=.97, vig=.42, sat=1.08, con=.18); credit(im, cr); return im
+def fall(t):
+    """the desert stays the target, and the view closes on it as the height drops"""
+    c = path([(-3, 0, 0, 10400, 4, -14, 36, .42, .0), (.30, 0, 0, 9600, 4, -12, 36, .40, .0), (2.05, 0, 0, 86, 34, 14, 36, 0, 0), (3.4, 0, 0, 58, 42, 34, 36, 0, 0), (6.5, 0, 0, 38, 48, 54, 36, 0, 0)], .30)(t); w = float(np.clip((c.dist - 60) / 9500, 0, 1.1)); k = c.key; w = w ** 1.55; return mix(-67.86, -124, w), mix(-23.10, 6, w), k[2:], c.shift
 def h_snow(t):
-    k = cue("hook1", "snowed") - .05; z = b0("hook2") - .2; n = "atb_dry" if t < k else "atb_snow"; im = shot(n, -.5, z + .3, t, .52, .46, .96, .55, .52, .66, scrim=.35, dim=.92)
-    text(im, 72, 72, "Atacama Desert, Chile", "s", 36, IVORY, fade(t, .1)); text(im, 72, 116, "5 August" if t < k else "20 August", "d", 120, IVORY, 1.0); credit(im, CS); return im
+    lo, la, k, sh = fall(t); D_ = np.log(k[0]); near = float(ease((np.log(1750) - D_) / .7)); im = None
+    if near < 1:
+        c = Cam(tw(lo), la, *k, shift=sh); A = air("trades", stamp("11080000"), 5., 6.0, 15000, 230, 90, 1750., (-100, 130, -62, 62), True, 5, 10.); sea("th12150000", anom(stamp("12150000")), AN, c, dim=.8, haze=1.1); flow(A, c, 200 + t * 60, gain=1.1 * float(ease((D_ - np.log(900)) / 1.1)), width=.0026, band=9.); im = G.end(bloom=.95, th=.45, vig=.30, sat=1.15)
+    if near > 0:
+        c = Cam(lo, la, *k, shift=sh); snowland(c, wipe=float(mix(1.12, -.12, ease((t - H_SNOW + .05) / 1.15))) if t > H_SNOW - .1 else 9.); b = G.end(bloom=.22, th=.97, vig=.42, sat=1.08, con=.18); im = b if im is None else cv2.addWeighted(b, near, im, 1 - near, 0)
+    u = float(ease((t - 1.5) / .8)) * .55
+    if u > 0: q = np.clip(1 - np.linspace(0, 1, H // 8)[:, None] / .42, 0, 1) * np.clip(1 - np.linspace(0, 1, W // 8)[None] / .62, 0, 1); q = cv2.resize((1 - u * q ** .6).astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR); im = (im * q[..., None]).astype(np.uint8)
+    rise(im, t, -.6, 1.35, 72, 80, "2026", "d", 350, GOLD); big(im, t, H_SNOW + .15, E9, 72, 90, "Snow", "Atacama Desert, Chile, 20 August", 270); credit(im, WG + ". " + SS if near < .5 else CS + ". Heights: NASA SRTM"); return im
+@lru_cache(None)
+def ships():
+    """every ship lying off Panama, lifted from the picture, and the water without them"""
+    a = pic("panama").astype(np.float32); h, w = a.shape[:2]; bg = cv2.resize(cv2.medianBlur(cv2.resize(pic("panama"), (w // 2, h // 2), interpolation=cv2.INTER_AREA), 31), (w, h)).astype(np.float32); d = np.abs(a - bg).max(2); br = cv2.GaussianBlur(a.min(2), (0, 0), 4); r, g, b = [cv2.GaussianBlur(a[..., i], (0, 0), 6) for i in range(3)]
+    bad = cv2.dilate(cv2.morphologyEx((br > 115).astype(np.uint8), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)) | ((g > b * 1.12) & (g > r)).astype(np.uint8), np.ones((41, 41), np.uint8)); m = cv2.morphologyEx(((d > 34) & (bad == 0)).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)); n, L, st, _ = cv2.connectedComponentsWithStats(m); out_, plate = [], pic("panama").copy(); rng = np.random.default_rng(3)
+    for i in range(1, n):
+        if not 40 <= st[i, 4] <= 1800: continue
+        P = np.argwhere(L == i)[:, ::-1].astype(np.float32); (x, y), (p, q), _a = cv2.minAreaRect(P); l, s_ = max(p, q), min(p, q)
+        if l < 14 or l / max(s_, 1) < 2 or x < 1000 or not 60 < y < h - 60 or x > w - 60: continue
+        R = 40; x0, y0 = int(x) - R, int(y) - R; k = (L[y0:y0 + 2 * R, x0:x0 + 2 * R] == i).astype(np.uint8); al = np.clip(cv2.GaussianBlur(cv2.dilate(k, np.ones((3, 3), np.uint8)).astype(np.float32), (0, 0), .9) * 1.25, 0, 1); src = a[y0:y0 + 2 * R, x0:x0 + 2 * R].copy(); v, e = np.linalg.eigh(np.cov((P - P.mean(0)).T)); ax = float(np.degrees(np.arctan2(e[1, 1], e[0, 1])))
+        z = np.s_[y0:y0 + 2 * R, x0:x0 + 2 * R]; hole = cv2.dilate(k, np.ones((9, 9), np.uint8)); f = cv2.inpaint(plate[z], hole, 4, cv2.INPAINT_TELEA).astype(np.float32); f += (hole[..., None] * cv2.GaussianBlur(rng.normal(0, 5, (2 * R, 2 * R)).astype(np.float32), (0, 0), .8)[..., None]); plate[z] = np.clip(f, 0, 255); out_.append((x - x0, y - y0, x, y, l, ax, src, al, float(rng.uniform(0, 6.3))))
+    return plate, out_
+SAIL = np.array([(2226, 1106), (2170, 1130), (2085, 1118), (2000, 1050), (1900, 950), (1790, 850), (1670, 760), (1540, 690), (1400, 610)], float)
+@lru_cache(None)
+def lane(): u = np.linspace(0, len(SAIL) - 1, 900); return np.stack([gaussian_filter1d(np.interp(u, range(len(SAIL)), SAIL[:, i]), 55, mode="nearest") for i in (0, 1)], 1)
+def fleet(s):
+    """the same picture s seconds on: the anchored ships swing, the moving ones move, and one leaves the queue"""
+    plate, S = ships(); im = plate.astype(np.float32); Q = lane(); D_ = np.r_[0, np.cumsum(np.hypot(*np.diff(Q, axis=0).T))]; j = int(np.argmin([np.hypot(q[2] - SAIL[0, 0], q[3] - SAIL[0, 1]) for q in S])); go = 78 * s * float(ease(s / 1.6)) + 6
+    def at(d): x, y = [np.interp(d, D_, Q[:, i]) for i in (0, 1)]; x1, y1 = [np.interp(d + 9, D_, Q[:, i]) for i in (0, 1)]; return x, y, np.degrees(np.arctan2(y1 - y, x1 - x))
+    def wake(x, y, an, l, g):
+        c, n = np.cos(np.radians(an)), np.sin(np.radians(an)); R = 150; x0, y0 = int(x) - R, int(y) - R
+        if x0 < 0 or y0 < 0 or x0 + 2 * R > im.shape[1] or y0 + 2 * R > im.shape[0]: return
+        yy, xx = np.mgrid[:2 * R, :2 * R].astype(np.float32); dx, dy = xx + x0 - x, yy + y0 - y; b = -(dx * c + dy * n) - l * .42; q = -dx * n + dy * c; k = np.clip(b / 6, 0, 1); a_ = k * (np.exp(-(q / (2.2 + b * .035).clip(1)) ** 2) * np.exp(-b.clip(0) / 48) * .55 + (np.exp(-((np.abs(q) - 2 - b * .20) / 2.2) ** 2)) * np.exp(-b.clip(0) / 38) * .20) * g; z = np.s_[y0:y0 + 2 * R, x0:x0 + 2 * R]; im[z] += (np.array((205, 222, 226), np.float32) - im[z]) * a_[..., None]
+    for i, (cx, cy, x, y, l, ax, src, al, ph) in enumerate(S):
+        if i == j: x, y, an = at(go); turn = an - (ax + 180 if abs((an - ax + 180) % 360 - 180) > 90 else ax); wake(x, y, an, l, float(ease(s / 1.8)))
+        else: turn = 1.6 * np.sin(s * .8 + ph); x += .8 * np.sin(s * .6 + ph * 2); y += .8 * np.cos(s * .5 + ph)
+        R = 40; x0, y0 = int(np.floor(x)) - R, int(np.floor(y)) - R; M_ = cv2.getRotationMatrix2D((cx, cy), -turn, 1.0); M_[:, 2] += (x - x0 - cx, y - y0 - cy); A_ = cv2.warpAffine(al, M_, (2 * R, 2 * R), flags=cv2.INTER_CUBIC).clip(0, 1)[..., None]; B_ = cv2.warpAffine(src, M_, (2 * R, 2 * R), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); z = np.s_[y0:y0 + 2 * R, x0:x0 + 2 * R]; im[z] = im[z] * (1 - A_) + B_ * A_
+    G.texture("pic", np.clip(im, 0, 255).astype(np.uint8), mip=True); G.picname = "panama"; return at(go)[:2]
+@lru_cache(None)
+def living(n):
+    """where the water is, and where the cloud is, both soft at the edge"""
+    a = cv2.resize(pic(n), None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA).astype(np.float32); r, g, b = [cv2.GaussianBlur(a[..., i], (0, 0), 1.5) for i in range(3)]; lum = np.minimum(np.minimum(r, g), b); cl = ((lum > 120) & (np.maximum(np.maximum(r, g), b) - lum < 60)).astype(np.uint8); cl = cv2.morphologyEx(cl, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); gr = ((g > b * 1.10) & (g > r * .95) & (g < 150)).astype(np.uint8); gr = cv2.morphologyEx(gr, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8)); solid = cv2.dilate(gr | cl, np.ones((9, 9), np.uint8)) | (lum > 105).astype(np.uint8)
+    wa = cv2.GaussianBlur(1 - solid.astype(np.float32), (0, 0), 3); land_ = cv2.GaussianBlur(cv2.dilate(gr, np.ones((25, 25), np.uint8)).astype(np.float32), (0, 0), 8); c = cv2.GaussianBlur(cv2.dilate(cl, np.ones((45, 45), np.uint8)).astype(np.float32), (0, 0), 16) * (1 - land_); return np.clip(np.stack([wa, c], -1) * 255, 0, 255).astype(np.uint8)
 def h_ship(t):
-    a, z = b0("hook2") - .2, b0("hook3") - .25; k = cue("hook2", "five|5|$5") - .1; im = shot("panama", a, z + .4, t, .47, .40, .74, .47, .42, .40); big(im, t, k, E9, 72, 90, "$5.3 million", "to jump the queue for the Panama Canal", 210, GOLD); credit(im, CS); return im
+    a, z = b0("hook2") - .2, b0("hook3") - .25; s = t - a; k = cue("hook2", "five|5|$5") - .1; x, y = fleet(s); u = float(out(np.clip(s / 2.6, 0, 1))); v = float(ease(s / (z - a))); X, Y = (x + 40) / 3400, (y - 10) / 2374; w = float(np.exp(mix(np.log(.95), np.log(.36), u))) * (1 - .22 * v); im = shot("panama", 0, 1, 0, *[mix(.55, X - .03, u), mix(.48, Y, u), w] * 2, live=(s, 1.0, (9., 5.))); big(im, t, k, E9, 72, 90, "$5.3 million", "to jump the queue for the Panama Canal", 210, GOLD); credit(im, CS + SM); return im
+@lru_cache(None)
+def hazes(): return sorted(glob.glob(f"{DATA}/dl/haze/haze/c_*.webp"))
+def hazed(t, a, i0, every=5): return min(i0 + max(0, int((t - a) * 60 + 1e-4) // every), len(hazes()) - 1)
 def h_smoke(t):
-    a, z = b0("hook3") - .25, cue("hook3", "december") - .5; im = shot("smoke", a, z + .4, t, .60, .52, .80, .36, .44, .62, dim=.95); big(im, t, cue("hook3", "schools") - .5, E9, 72, 90, "Schools shut", "Kuala Lumpur, under the smoke, October", 200); credit(im, NA); return im
+    """one real day, a picture every ten minutes from dawn"""
+    a, z = b0("hook3") - .25, cue("hook3", "december") - .5; m = (.55, .50, .96, .40, .47, .66); im = shot(f"haze:{hazed(t, a, 1, 6)}", a, z + .1, t, *m, tone=(1.10, 1.0, .90), dim=1.06, scrim=.45); k = cue("hook3", "schools") - .5; q = float(np.clip((t - a) / (z + .1 - a), 0, 1)); x, y = where_(f"haze:{hazed(t, a, 1, 6)}", *m, q)((101.69 - 98) / 22, (8 - 3.14) / 14); f = fade(t, k - .7)
+    r_ = im.shape[0] / 1440; cv2.circle(im, (int(x * r_ * 16), int(y * r_ * 16)), int(13 * r_ * 16), tuple(int(v * f + 60 * (1 - f)) for v in GOLD), max(1, int(4 * r_)), cv2.LINE_AA, 4) if f > .02 else None; text(im, x + 30, y - 30, "Kuala Lumpur", "d", 64, IVORY, f, shadow=1.6); big(im, t, k, E9, 72, 90, "Schools shut", "", 200); credit(im, HZ); return im
 def eqline(im, c, lon, a, turn=False, name="The Equator"):
     (x, y), ok = spots(c, (px if turn else xyz)(lon, .0, 8)); text(im, x, y + 14, name, "s", 34, GOLD, a if ok else 0, "m")
 def h_kaani(t):
     a, z = cue("hook3", "december") - .5, b0("hook4") - .25; h = play("kaani", stamp("12080000"), a, t, 3); k = cue("hook3", "hit") - .3; c = path([(a - 1, 80, .5, 2900, 18, 0, 34, 0, 0), (k, 78, 1.2, 2300, 24, 0, 34, 0, 0), (z + 1, 75.5, 2.2, 1800, 30, -4, 34, 0, 0)], .9)(t); cloud("kaani", c, h); equator(c, 60, 100, 1, 34, turn=False); im = G.end(bloom=.65, th=.6, vig=.45); eqline(im, c, 86.5, fade(t, a + .3)); big(im, t, a + .5, k - .1, 72, 90, "90 miles", "from the Equator. No cyclone has ever come closer", 210); big(im, t, k, E9, 72, 90, "1878", "the last time a cyclone hit the Maldives", 240, GOLD); credit(im, IO); return im
 def h_four(t):
-    a = b0("hook4") - .25; C = [a, cue("hook4", "canal") - .3, cue("hook4", "school") - .3, cue("hook4", "island") - .3]; i = max(k for k, x in enumerate(C) if t >= x); e = (C + [cue("hook4", "thousands") - .6])[i + 1]
-    q = [("ata_snow", .55, .5, .8, .5, .5, .66), ("panama", .5, .45, .42, .52, .47, .36), ("smoke2", .45, .5, .8, .35, .45, .66), ("laamu", .55, .5, .95, .6, .5, .78)][i]; im = shot(q[0], C[i], e, t, *q[1:], scrim=.2); credit(im, NA if i == 2 else CS); return im
+    """the four again, a second or so each, every one of them moving"""
+    a = b0("hook4") - .25; C = [a, cue("hook4", "canal") - .3, cue("hook4", "school") - .3, cue("hook4", "island") - .3]; i = max(k for k, x in enumerate(C) if t >= x); e = (C + [cue("hook4", "thousands") - .6])[i + 1]; u = (t - C[i]) / (e - C[i]); v = float(out(np.clip(u, 0, 1)))
+    if i == 0: snowland(Cam(mix(-67.92, -67.80, v), -23.08, mix(56, 34, v), mix(38, 48, v), mix(14, 44, v), 36)); return done(CS + ". Heights: NASA SRTM")
+    if i == 1: G.picname = None; x, y = fleet(3.2 + t - C[i]); im = shot("panama", 0, 1, v, x / 3400 + .02, y / 2374 + .02, .46, x / 3400, y / 2374, .26, scrim=.2, live=(t - C[i], 1.0, (9., 5.)))
+    if i == 2: im = shot(f"haze:{hazed(t, C[i], 34)}", 0, 1, v, .52, .58, .74, .50, .60, .54, scrim=.2, tone=(1.10, 1.0, .90), dim=1.06)
+    if i == 3: im = shot("laamu", 0, 1, v, .62, .52, .95, .74, .52, .50, scrim=.2, live=(t - C[i], 1.0, (26., 10.)))
+    credit(im, HZ if i == 2 else CS + (SM if i == 1 else "")); return im
 def h_empty(t):
     a, z = cue("hook4", "thousands") - .6, Z_("hook"); k = cue("hook4", "empty") - .4; h = play("gm1", stamp("04070000"), a, t, 3); c = path([(a - 1, tw(262), 6, 13500, 0, 0, 32, 0, 0), (k, tw(212), 4, 11000, 4, 0, 32, 0, 0), (z + 1, tw(188), 0, 5600, 14, 0, 32, 0, 0)], 1.2)(t); cloud("gm1", c, h, relief=2.4); im = G.end(bloom=.65, th=.6, vig=.5); e = cue("hook4", "pull") - .1; text(im, 1280, 470, "The world, 2026", "d", 270, IVORY, fade(t, e, z + .2, .5), "m"); text(im, 1280, 800, "Your weather, wrapped", "d", 100, IVORY, fade(t, e + .35, z + .2, .5), "m"); credit(im, GM); return im
 def jan(): z = np.load(f"{DATA}/misc/sstjan.npz")["a"].astype(np.float32); k = np.isfinite(z).astype(np.float32); f = np.nan_to_num(z); return cv2.GaussianBlur(f, (0, 0), 1.3) / np.maximum(cv2.GaussianBlur(k, (0, 0), 1.3), .04)
@@ -402,7 +478,6 @@ CUT = [(0, h_snow, 0), (b0("hook2") - .2, h_ship, 0), (b0("hook3") - .25, h_smok
 def frame(f):
     t = f / FPS; i = max(k for k, c in enumerate(CUT) if t >= c[0] - (c[2] / 2)); a, fn, d = CUT[i]; im = fn(t)
     if d and t < a + d / 2: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, CUT[i - 1][1](t), 1 - u, 0)
-    if t < .5: im = (im * float(ease(t / .35 + .25))).astype(np.uint8)
     return im
 if __name__ == "__main__":
     k = sys.argv[1]
