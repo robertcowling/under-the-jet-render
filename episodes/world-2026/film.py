@@ -106,7 +106,7 @@ def irs(z, n):
     H_, W_ = m.shape[:2]; k = 1 if g else 2; key = "L" + ("gm" if g else n)
     if key + "0" not in G.kept or key + "1" not in G.kept: G.kept.pop(key + "0", None); G.kept.pop(key + "1", None); L = land((-180, -90, 180, 90) if g else BOX[n], w_ * k, h_ * k); L = [wrap(x) if g else x for x in L]; [keep(key + str(q), np.ascontiguousarray(L[q])) for q in (0, 1)]; land.cache_clear()
     G.texture("cm", m.astype(np.float16), mip=False).use(0); G.kept[key + "0"].use(1); G.kept[key + "1"].use(2); paint(G.p1, W_ * k, H_ * k, cm=0, l0=1, l1=2); height(h)
-WMS_ = dict(kaani=(60., 180.), tris=(60., 180.))
+WMS_ = dict(kaani=(60., 205.), tris=(60., 180.))
 def sat(n, h):
     f, T = seq(n); i = int(np.abs(T - h).argmin()); key = f"{n}{i}"
     if G.satname != key: irs(cv2.imread(f[i], 0), n); G.satname = key
@@ -234,7 +234,7 @@ def h_smoke(t):
 def eqline(im, c, lon, a, turn=False, name="The Equator"):
     (x, y), ok = spots(c, (px if turn else xyz)(lon, .0, 8)); text(im, x, y + 14, name, "s", 34, GOLD, a if ok else 0, "m")
 def h_kaani(t):
-    a, z = cue("hook3", "december") - .5, b0("hook4") - .25; h = play("kaani", stamp("12080000"), a, t, 1); k = cue("hook3", "hit") - .3; c = path([(a - 1, 82, 3.0, 2700, 20, 0, 34, 0, 0), (k, 80.5, 3.0, 2100, 26, 0, 34, 0, 0), (z + 1, 77, 3.4, 1700, 32, -4, 34, 0, 0)], .9)(t); cloud("kaani", c, h); equator(c, 60, 100, 1, 34, turn=False); im = G.end(bloom=.65, th=.6, vig=.45); eqline(im, c, 86.5, fade(t, a + .3)); big(im, t, a + .5, k - .1, 72, 90, "90 miles", "from the Equator. No cyclone has ever come closer", 210); big(im, t, k, E9, 72, 90, "1878", "the last time a cyclone hit the Maldives", 240, GOLD); credit(im, IO); return im
+    a, z = cue("hook3", "december") - .5, b0("hook4") - .25; h = play("kaani", stamp("12080000"), a, t, 3); k = cue("hook3", "hit") - .3; c = path([(a - 1, 80, .5, 2900, 18, 0, 34, 0, 0), (k, 78, 1.2, 2300, 24, 0, 34, 0, 0), (z + 1, 75.5, 2.2, 1800, 30, -4, 34, 0, 0)], .9)(t); cloud("kaani", c, h); equator(c, 60, 100, 1, 34, turn=False); im = G.end(bloom=.65, th=.6, vig=.45); eqline(im, c, 86.5, fade(t, a + .3)); big(im, t, a + .5, k - .1, 72, 90, "90 miles", "from the Equator. No cyclone has ever come closer", 210); big(im, t, k, E9, 72, 90, "1878", "the last time a cyclone hit the Maldives", 240, GOLD); credit(im, IO); return im
 def h_four(t):
     a = b0("hook4") - .25; C = [a, cue("hook4", "canal") - .3, cue("hook4", "school") - .3, cue("hook4", "island") - .3]; i = max(k for k, x in enumerate(C) if t >= x); e = (C + [cue("hook4", "thousands") - .6])[i + 1]
     q = [("ata_snow", .55, .5, .8, .5, .5, .66), ("panama", .5, .45, .42, .52, .47, .36), ("smoke2", .45, .5, .8, .35, .45, .66), ("laamu", .55, .5, .95, .6, .5, .78)][i]; im = shot(q[0], C[i], e, t, *q[1:], scrim=.2); credit(im, NA if i == 2 else CS); return im

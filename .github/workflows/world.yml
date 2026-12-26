@@ -1,22 +1,53 @@
 # Draws the world film in pieces on the free runners. The satellite pictures come from this repository's own earlier runs, the rest from the release "world-data".
+# data/world.txt: line 1 the pieces to draw (a JSON list), line 2 the seconds to look at (or nothing).
 name: world
 on: {push: {paths: [data/world.txt]}}
 permissions: {contents: read, actions: read}
 jobs:
-  bench:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    env: {GH_TOKEN: '${{ github.token }}'}
+    outputs: {parts: '${{ steps.p.outputs.parts }}', look: '${{ steps.p.outputs.look }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          echo "parts=$(sed -n 1p data/world.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"; echo "look=$(sed -n 2p data/world.txt | tr -d '\r')" >> "$GITHUB_OUTPUT"
+  look:
+    needs: plan
+    if: needs.plan.outputs.look != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: {GH_TOKEN: '${{ github.token }}', UTJ_H: '720'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
       - run: |
-          mkdir -p cache/gl/world/dl out; gh release download world-data -p world.zip && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
-          gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
-          for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
-      - run: python data/bench.py
+          get() { for k in 1 2 3; do "$@" && return 0; sleep 15; done; return 1; }
+          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
+          get gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
+          for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do get gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
+      - run: python episodes/world-2026/film.py --stills out ${{ needs.plan.outputs.look }}
       - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: bench, path: out, retention-days: 3}
+        with: {name: look, path: out, retention-days: 3}
+  part:
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy: {fail-fast: false, matrix: {i: '${{ fromJSON(needs.plan.outputs.parts) }}'}}
+    env: {GH_TOKEN: '${{ github.token }}', UTJ_H: '1440'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
+      - run: |
+          get() { for k in 1 2 3; do "$@" && return 0; sleep 15; done; return 1; }
+          mkdir -p cache/gl/world/dl out; get gh release download world-data -p world.zip --clobber && unzip -q world.zip -d cache/gl/world && rm world.zip && python data/unpack.py; cd cache/gl/world/dl
+          get gh run download 51912512209 -n world-ata2 -D ata2 -R ${{ github.repository }}
+          for n in aug gibs gm1 gm2 kaani pir sinv tris twin; do get gh run download 51910761905 -n world-$n -D $n -R ${{ github.repository }}; done
+      - run: python episodes/world-2026/film.py --part ${{ matrix.i }} 44 out
+      - uses: actions/upload-artifact@v4
+        with: {name: 'part-${{ matrix.i }}', path: 'out/*.mp4', retention-days: 5}
