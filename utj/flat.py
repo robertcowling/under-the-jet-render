@@ -59,13 +59,19 @@ def steps(edges, cols, soft=0):
     return (lo, hi), c.round().astype(np.uint8)[None]
 class Flat(GL):
     def __init__(s, w, h, ss=1.0):
-        super().__init__(w, h, ss); c = s.c; s.pm = c.program(vertex_shader=VS, fragment_shader=MAP); s.vm = c.simple_vertex_array(s.pm, s.q, "p"); s.ls, s.lg, s.dp = c.program(vertex_shader=LV, fragment_shader=LS), c.program(vertex_shader=LV, fragment_shader=LG), c.program(vertex_shader=DV, fragment_shader=DF); s.vp = (0, 0, s.W, s.H); s.luts = {}
+        super().__init__(w, h, ss); c = s.c; s.pm = c.program(vertex_shader=VS, fragment_shader=MAP); s.vm = c.simple_vertex_array(s.pm, s.q, "p"); s.ls, s.lg, s.dp = c.program(vertex_shader=LV, fragment_shader=LS), c.program(vertex_shader=LV, fragment_shader=LG), c.program(vertex_shader=DV, fragment_shader=DF); s.vp = (0, 0, s.W, s.H); s.luts = {}; s.fix = None
         for n in ("f0", "f1", "f2", "iso", "iso2"): s.texture("m_" + n, np.zeros((2, 2), np.float32), mip=False)
         for n in ("l0", "l1", "l2"): s.texture("m_" + n, np.zeros((1, 256, 4), np.uint8), mip=False)
     def world(s): super().world()
     def ground(s, rgb, sea, box): s.gb = box; s.texture("gnd", rgb); s.texture("mask", sea)
     def tile(s, x=None, y=0, w=0, h=0):
-        q = s.H / 1440; s.vp = (0, 0, s.W, s.H) if x is None else (int(round(x * q)), int(round(s.H - (y + h) * q)), int(round(w * q)), int(round(h * q)))
+        """the frame lands on whole pixels, the map inside it does not: a moving tile glides"""
+        q = s.H / 1440; s.vp = (0, 0, s.W, s.H); s.fix = None
+        if x is None: return
+        X, Y, W_, H_ = x * q, s.H - (y + h) * q, w * q, h * q; a, b, c, d = int(np.floor(X)), int(np.floor(Y)), int(np.ceil(X + W_)), int(np.ceil(Y + H_)); s.vp = (a, b, max(c - a, 1), max(d - b, 1)); f = W_ / H_; g = s.vp[2] / s.vp[3]
+        s.fix = np.array([[f * s.vp[2] / W_ / g, 0, f * ((2 * a + s.vp[2] - 2 * X) / W_ - 1)], [0, s.vp[3] / H_, (2 * b + s.vp[3] - 2 * Y) / H_ - 1], [0, 0, 1.0]])
+    def _m(s, v): return v.m if s.fix is None else np.linalg.inv(s.fix) @ v.m
+    def _i(s, v): return v.i if s.fix is None else v.i @ s.fix
     def clear(s, col=(.004, .010, .030)): s.fb.use(); s.fb.clear(*col, 1); s.c.disable(M.BLEND)
     def map(s, v, fields=(), iso=None, line=None, land=.0, sea=(.012, .042, .115), landc=(.070, .105, .135), dim=1.0, lit=1.0, on=0.0):
         """fields: up to 3 of (array north first, box W S E N, lut, opacity). iso: (array, box, step, opacity, width px, colour, colour above, value). line: (array, box, value, opacity, width px, colour). on: 1 keeps the fields to the land (one number, or one for each field)"""
@@ -75,14 +81,20 @@ class Flat(GL):
         if iso: s.texture("m_iso", np.asarray(iso[0], np.float32), mip=False); U.update(bi=iso[1], is_=(iso[2], iso[3], iso[4] * k * .5, 0), ic=iso[5], ihi=iso[6] if len(iso) > 6 else iso[5], ihv=iso[7] if len(iso) > 7 else 1e6)
         if line: s.texture("m_iso2", np.asarray(line[0], np.float32), mip=False); U.update(bi2=line[1], is2_=(1, line[3], line[4] * k * .5, line[2]), ic2=line[5])
         for i, n in enumerate(("gnd", "mask", "m_f0", "m_f1", "m_f2", "m_l0", "m_l1", "m_l2", "m_iso", "m_iso2")): s.T[n].use(i); q = n.replace("m_", ""); q in p and p[q].__setattr__("value", i)
-        s.set(p, **U); "inv" in p and p["inv"].write(v.i.T.astype("f4").tobytes()); s.vm.render(M.TRIANGLE_STRIP)
-    def _in(s, p, v): s.set(p, asp=s.vp[2] / s.vp[3]); p["m"].write(v.m.T.astype("f4").tobytes()); s.fb.use(); s.c.viewport = s.vp; s.c.enable(M.BLEND)
+        s.set(p, **U); "inv" in p and p["inv"].write(s._i(v).T.astype("f4").tobytes()); s.vm.render(M.TRIANGLE_STRIP)
+    def _in(s, p, v): s.set(p, asp=s.vp[2] / s.vp[3]); p["m"].write(s._m(v).T.astype("f4").tobytes()); s.fb.use(); s.c.viewport = s.vp; s.c.enable(M.BLEND)
     def lines(s, v, a, b, ca, cb=None, w=2.0, wb=None, glow=False, plane_=False):
         """segments a to b (lon, lat), colours linear rgba, widths in px of a 1440 picture"""
         n = len(a)
         if not n: return
         A, B = (a, b) if plane_ else (plane(a[:, 0], a[:, 1]), plane(b[:, 0], b[:, 1])); u = 2 * s.H / 1440 / s.vp[3] * (2.2 if glow else .5); cb = ca if cb is None else cb; f = lambda x: np.broadcast_to(np.asarray(x, float).reshape(-1, 1), (n, 1)) * u; d = np.concatenate([A, B, np.broadcast_to(ca, (n, 4)), np.broadcast_to(cb, (n, 4)), f(w), f(w if wb is None else wb)], 1).astype("f4")
         p = s.lg if glow else s.ls; X = s.c.buffer(d.tobytes()); k = s.c.buffer(np.array([0, -1, 1, -1, 0, 1, 1, 1], "f4").tobytes()); z = s.c.vertex_array(p, [(k, "2f", "k"), (X, "2f 2f 4f 4f 2f/i", "a", "b", "ca", "cb", "wd")]); s._in(p, v); s.c.blend_func = (M.ONE, M.ONE) if glow else (M.SRC_ALPHA, M.ONE_MINUS_SRC_ALPHA); z.render(M.TRIANGLE_STRIP, instances=n); s.c.disable(M.BLEND); z.release(); X.release(); k.release()
+    def coast(s, v, key, a, b, col, w):
+        """many fixed lines in one colour: sent to the card once, drawn as often as you like (tiles)"""
+        if not hasattr(s, "fixed"):
+            s.fixed = {}; s.fv = s.c.program(vertex_shader=LV.replace("in vec4 ca,cb; in vec2 k; in vec2 wd;", "uniform vec4 col; in vec2 k; uniform float wd_;").replace("mix(wd.x,wd.y,k.x)", "wd_").replace("c=mix(ca,cb,k.x)", "c=col"), fragment_shader=LS); s.fk = s.c.buffer(np.array([0, -1, 1, -1, 0, 1, 1, 1], "f4").tobytes())
+        if key not in s.fixed: d = np.concatenate([plane(a[:, 0], a[:, 1]), plane(b[:, 0], b[:, 1])], 1).astype("f4"); X = s.c.buffer(d.tobytes()); s.fixed[key] = (s.c.vertex_array(s.fv, [(s.fk, "2f", "k"), (X, "2f 2f/i", "a", "b")]), len(d))
+        z, n = s.fixed[key]; s._in(s.fv, v); s.set(s.fv, col=col, wd_=w * s.H / 1440 / s.vp[3]); s.c.blend_func = M.SRC_ALPHA, M.ONE_MINUS_SRC_ALPHA; z.render(M.TRIANGLE_STRIP, instances=n); s.c.disable(M.BLEND)
     def dots(s, v, P, col, r):
         n = len(P)
         if not n: return

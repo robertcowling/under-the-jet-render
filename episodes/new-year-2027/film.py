@@ -55,8 +55,8 @@ def wet(p, s, st, h):
     S = Z[st].astype(float); c = (S[1:] + S[:-1]) / 2; x = float(np.clip(np.interp(h, c, np.arange(len(c))), 0, len(c) - 1.001)); i = int(x); u = x - i; a, b, sa, sb, fl = _rate(p, s, i, st); X, Y = _xy(*a.shape); w = lambda q, k: cv2.remap(q, X + fl[..., 0] * k, Y + fl[..., 1] * k, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); k = float(ease(u)) * .5 + u * .5
     return w(a, -u) * (1 - k) + w(b, 1 - u) * k, w(sa, -u) * (1 - k) + w(sb, 1 - u) * k
 def coast(v, a=1.0, bord=.45, w=2.0):
-    G.lines(v, CA, CB, (.90, .96, 1.0, .82 * a), w=w)
-    if bord: G.lines(v, BA, BB_, (.90, .96, 1.0, bord * a), w=w * .65)
+    G.coast(v, "all", CA, CB, (.90, .96, 1.0, .82 * a), w)
+    if bord: G.coast(v, "bord", BA, BB_, (.90, .96, 1.0, bord * a), w * .65)
 def rainmap(v, m, box, r, s, rb, op=1.0, land=LAND, dim=1.0, iw=2.6, step=4):
     G.map(v, fields=[(r, rb, RL, op), (s, rb, SL, op)], iso=(m, box, step, .92, iw, ISO), land=land, sea=SEA, dim=dim)
 def end(**k): d = dict(bloom=.22, th=.9, vig=.16, sat=1.10); d.update(k); return G.end(**d)
@@ -86,7 +86,7 @@ def lh(im, v, h, tr, L, a=1.0):
 # ── the wall of fifty-one ──
 SH = np.array(J["share"]); SNOWY, BARE = J["snowy"], J["bare"]; NC, NR = 9, 6; ORD = [i for i in range(51) if i not in (SNOWY, BARE)]; ORD[2 * NC + 4:2 * NC + 4] = [SNOWY, BARE]; ORD = np.array(ORD); RANK = np.lexsort((np.arange(51), -SH))
 POS = np.zeros((51, 2)); POS[ORD] = [(i % NC, i // NC) for i in range(51)]; PO2 = np.zeros((51, 2)); PO2[RANK] = [(i % NC, i // NC) for i in range(51)]
-TV = View(-3.0, 54.6, 1420)
+TV = View(-3.0, 54.6, 1420); _n = (CA[:, 0] > -22) & (CA[:, 0] < 16) & (CA[:, 1] > 45) & (CA[:, 1] < 65); NEAR = ("near", CA[_n], CB[_n])
 @lru_cache(2)
 def _grow(h): return np.maximum(cubic(Z["grow"], Z["grow_st"], h), 0)
 def wall(h, z=1.0, fx=1280., fy=720., ph=240., order=0.0, only=None, dim=1.0, gap=7):
@@ -96,33 +96,33 @@ def wall(h, z=1.0, fx=1280., fy=720., ph=240., order=0.0, only=None, dim=1.0, ga
         if only is not None and i not in only: continue
         c = POS[i] * (1 - order) + PO2[i] * order; x, y = 1280 + (c[0] * pw - fx) * z, 720 + (c[1] * ph - fy) * z; w, hh = pw * z, ph * z
         if x > 2560 or y > 1440 or x + w < 0 or y + hh < 0: continue
-        R[i] = (x, y, w, hh); e = gap * min(z, 2) / 2; G.tile(x + e, y + e, w - 2 * e, hh - 2 * e); px = hh / 1440; G.map(TV, fields=[(g[i], GRB, AL, 1)], iso=(ms[i], BIG, 4, .55, max(1.1, 2.6 * min(1, z / 4)), ISO), land=1.0, sea=SEA, dim=dim, on=1); G.lines(TV, CA, CB, (.9, .96, 1, .8), w=max(1.0, 2.2 * min(1, z / 4)))
+        R[i] = (x, y, w, hh); e = gap * min(z, 2) / 2; G.tile(x + e, y + e, w - 2 * e, hh - 2 * e); px = hh / 1440; G.map(TV, fields=[(g[i], GRB, AL, 1)], iso=(ms[i], BIG, 4, .55, max(1.1, 2.6 * min(1, z / 4)), ISO), land=1.0, sea=SEA, dim=dim, on=1); G.coast(TV, *NEAR, (.9, .96, 1, .8), max(1.0, 2.2 * min(1, z / 4)))
     G.tile(); return R
 PWZ = 2560 / NC; CX, CY = 5 * PWZ, 2.5                                   # the seam between the two heroes: column 5, middle of row 2
 def hook(t):
-    a = b0("hook2"); k = cue("hook2", "fifty-one") - .35; u = E(t, k, k + 2.6); h = MID + 11 + 36.9 * float(np.clip((t + .3) / (a - .6), 0, 1)) ** .75; z = float(np.exp(mix(np.log(4.5), 0, u))); ph = mix(1440 / 4.5, 240, u); R = wall(h, z, mix(CX, 1280, u), mix(CY * ph, 720, u), ph, only=None if u > 0 else {SNOWY, BARE}); im = end(); q = 1 - E(t, k - .2, k + .4)
-    for i, x, n, c in ((SNOWY, 78, "This one: white", SNOW), (BARE, 1280 + 60, "This one: nothing", AMBER)): text(im, x, 84, n, "d", 118, c, q)
+    a = b0("hook2"); k = cue("hook2", "fifty-one|51") - .35; u = E(t, k, k + 2.6); h = MID + 11 + 36.9 * float(np.clip((t + .3) / (a - .6), 0, 1)) ** .75; z = float(np.exp(mix(np.log(4.5), 0, u))); ph = mix(1440 / 4.5, 240, u); R = wall(h, z, mix(CX, 1280, u), mix(CY * ph, 720, u), ph, only=None if u > 0 else {SNOWY, BARE}); im = end(); q = 1 - E(t, k - .2, k + .4)
+    for i, x, n, c in ((SNOWY, 78, "This one: white", SNOW), (BARE, 1280 + 60, "This one: green", AMBER)): text(im, x, 84, n, "d", 118, c, q)
     text(im, 82, 232, f"England with snow: {SH[SNOWY]:.0f}%", "s", 44, IVORY, q); text(im, 1344, 232, f"England with snow: {SH[BARE]:.0f}%", "s", 44, IVORY, q); d = when(h); text(im, 1280, 1290, f"{d[0]} {d[1]} {d[2]}", "d", 62, IVORY, q, "m"); big(im, t, k + 1.7, 1e9, 1730, 1236, "Fifty-one forecasts.", 72, IVORY); rise(im, t, k + 2.1, 1e9, 1734, 1334, "Which one do you believe?", "s", 40, AMBER); return im
 def tiles(t):
-    a, z_ = S_("wall"), b0("wall2") - .3; k = cue("wall1", "tile") - .4; u = E(t, a + .2, a + 2.6) * (1 - E(t, k, k + 2.8)); z = float(np.exp(mix(0, np.log(5.2), u))); c = POS[SNOWY] + .5; wall(MID + 47.9, z, mix(1280, c[0] * PWZ, u), mix(720, c[1] * 240, u)); im = end(); big(im, t, a + 1.7, k, 72, 96, "The map that goes round", 130); rise(im, t, a + 2.2, k, 80, 262, f"Run {SNOWY + 1} of 51. A real forecast, on its own", "s", 44, SAND); q = E(t, k + 1.6, k + 2.4); text(im, 1730, 1236, "One tile.", "d", 72, IVORY, q); text(im, 1734, 1334, "Fifty others.", "s", 40, AMBER, q); return im
+    a, z_ = S_("wall"), b0("wall2") - .3; k = cue("wall1", "tile") - .4; u = E(t, a + .2, a + 2.6) * (1 - E(t, k, k + 2.8)); z = float(np.exp(mix(0, np.log(5.2), u))); c = POS[SNOWY] + .5; wall(MID + 47.9, z, mix(1280, c[0] * PWZ, u), mix(720, c[1] * 240, u)); im = end(); o = 1 - E(t, a, a + .5); text(im, 1730, 1236, "Fifty-one forecasts.", "d", 72, IVORY, o); text(im, 1734, 1334, "Which one do you believe?", "s", 40, AMBER, o); big(im, t, a + 1.7, k, 72, 96, "The map that goes round", 130); rise(im, t, a + 2.2, k, 80, 262, f"Run {SNOWY + 1} of 51. A real forecast, on its own", "s", 44, SAND); q = E(t, k + 1.6, k + 2.4); text(im, 1730, 1236, "One tile.", "d", 72, IVORY, q); text(im, 1734, 1334, "Fifty others.", "s", 40, AMBER, q); return im
 # ── fifty-one lines ──
 @lru_cache(None)
 def _mm(k): S = Z["mem_steps"]; return Z["mem"][:, k].astype(np.float32) * .1 + 1000
-def contour(A, box, v, cols, w, view, a=1.0, step=1):
-    """the line of one value in each of many maps at once (marching squares), drawn in light"""
-    n, r, c = A.shape; B = A - v; p, q, s_, u = B[:, :-1, :-1], B[:, :-1, 1:], B[:, 1:, 1:], B[:, 1:, :-1]; dx, dy = (box[2] - box[0]) / (c - 1), (box[3] - box[1]) / (r - 1); f = lambda x, y: np.clip(x / np.where(np.abs(x - y) < 1e-6, 1e-6, x - y), 0, 1); e = [((p > 0) != (q > 0)), ((q > 0) != (s_ > 0)), ((u > 0) != (s_ > 0)), ((p > 0) != (u > 0))]; P0, P1, M_ = [], [], []
-    def pt(k, i): m, y, x = i; F = (f(p, q)[i], f(q, s_)[i], f(u, s_)[i], f(p, u)[i])[k]; X = x + (F if k in (0, 2) else 1.0 if k == 1 else 0.0); Y = y + (F if k in (1, 3) else 1.0 if k == 2 else 0.0); return np.stack([box[0] + X * dx, box[3] - Y * dy], 1)
-    for i in range(4):
-        for j in range(i + 1, 4):
-            k, l = sorted({0, 1, 2, 3} - {i, j}); w_ = np.where(e[i] & e[j] & ~(e[k] & e[l]))
-            if len(w_[0]): P0.append(pt(i, w_)); P1.append(pt(j, w_)); M_.append(w_[0])
-    P0, P1, M_ = np.concatenate(P0), np.concatenate(P1), np.concatenate(M_); C = cols[M_].copy(); C[:, 3] *= a; G.lines(view, P0, P1, C, w=w)
+def contour(A, box, v, cols, w, view, a=1.0):
+    """the line of one value in each of many maps at once (marching squares, only where the line runs)"""
+    n, r, c = A.shape; O = A > v; k = O[:, :-1, :-1].astype(np.int8) + O[:, :-1, 1:] + O[:, 1:, 1:] + O[:, 1:, :-1]; m, y, x = np.nonzero((k > 0) & (k < 4)); p, q, s, u = A[m, y, x] - v, A[m, y, x + 1] - v, A[m, y + 1, x + 1] - v, A[m, y + 1, x] - v; dx, dy = (box[2] - box[0]) / (c - 1), (box[3] - box[1]) / (r - 1)
+    f = lambda a_, b_: a_ / np.where(np.abs(a_ - b_) < 1e-6, 1e-6, a_ - b_); e = [(p > 0) != (q > 0), (q > 0) != (s > 0), (u > 0) != (s > 0), (p > 0) != (u > 0)]; X = [x + f(p, q), x + 1.0, x + f(u, s), x + 0.0]; Y = [y + 0.0, y + f(q, s), y + 1.0, y + f(p, u)]; P0, P1, M_ = [], [], []; pt = lambda g, o: np.stack([box[0] + X[g][o] * dx, box[3] - Y[g][o] * dy], 1)
+    for g in range(4):
+        for h in range(g + 1, 4):
+            l, l2 = sorted({0, 1, 2, 3} - {g, h}); o = np.nonzero(e[g] & e[h] & ~(e[l] & e[l2]))[0]
+            if len(o): P0.append(pt(g, o)); P1.append(pt(h, o)); M_.append(m[o])
+    if M_: C = cols[np.concatenate(M_)].copy(); C[:, 3] *= a; G.lines(view, np.concatenate(P0), np.concatenate(P1), C, w=w)
 _md = np.array([np.interp(MID + 24, Z["lon_steps"], x) for x in Z["lon_t"]]); _rk = np.argsort(np.argsort(_md)) / 50.; _cs = [np.array(c, float) for c in ((70, 150, 255), (120, 225, 250), (250, 240, 200), (255, 180, 80), (255, 96, 80))]
 def camp(x): x = np.asarray(x, float) * 4; i = np.clip(x.astype(int), 0, 3); u = (x - i)[..., None]; c = np.array(_cs); return ((c[i] * (1 - u) + c[i + 1] * u) / 255) ** 2.2
 MC = np.concatenate([camp(np.clip((_md + 1) / 11, 0, 1)), np.full((51, 1), .85)], 1)          # each run keeps one colour: how warm it leaves London
 def strands(v, h, vals=(984, 1000, 1016, 1032), a=1.0, w=2.6):
-    A = cubic(Z["mem"], Z["mem_steps"], h, .1, 1000)
-    for p in vals: contour(A, BIG, p, MC, w, v, a)
+    A = cubic(Z["mem"], Z["mem_steps"], h, .1, 1000).transpose(1, 2, 0); A = cv2.resize(cv2.GaussianBlur(A, (0, 0), .8), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC).transpose(2, 0, 1); B = (BIG[0] - .125, BIG[1] - .125, BIG[2] + .125, BIG[3] + .125)
+    for p in vals: contour(A, B, p, MC, w, v, a)
 def promise(t):
     a, z = b0("wall2") - .3, Z_("wall"); k1, k2 = cue("wall2", "where") - .3, cue("wall2", "exact") - .5; h0 = float(Z["mem_steps"][0]); h = h0 + 2 + (MID + 66 - h0) * E(t, k1 - .6, k2 - .2); v = path([(a - 1, -6, 53, 3100, 0, 0, 0, 0), (k2, -8, 54, 2900, 0, 0, 0, 0), (z + 1, -12, 57, 2350, 0, 0, 0, 0)])(t); u = E(t, k2 - .2, k2 + .7); hh = MID
     if u < 1: G.map(v, land=LAND, sea=SEA, dim=.62); coast(v, .7, .2); strands(v, h); im = end(bloom=.3)
@@ -173,7 +173,7 @@ def midnight(t):
     credit(im, ("Middle of the 51 runs. " if t < k or t > k3 else "") + MADE); return im
 # ── ten forecasts of the same midnight ──
 def history(t):
-    a, z = S_("hist"), Z_("hist"); n = len(Z["hist_st"]); B = list(range(n)); x = float(np.clip((t - a - 2.0) / ((b0("hist2") + 2.6) - a - 2.0) * (n - 1), 0, n - 1)); i = min(int(x), n - 2); u = float(ease(np.clip((x - i - .45) / .55, 0, 1))); f = lambda q: Z[q][i].astype(np.float32) * (1 - u) + Z[q][i + 1].astype(np.float32) * u; v = path([(a - 1, 0, 55.5, 2350, 0, 0, 0, 0), (z + 1, 1, 56, 2150, 0, 0, 0, 0)])(t); m = cv2.GaussianBlur(f("hist_m") * .1 + 1000, (0, 0), .9); rainmap(v, m, BIG, np.maximum(f("hist_p") * .1 / 5 - .1, 0), np.maximum(f("hist_s") * .1 / 5 - .1, 0), BOX); coast(v)
+    a, z = S_("hist"), Z_("hist"); n = len(Z["hist_st"]); B = list(range(n)); x = float(np.clip((t - a - 2.0) / ((b0("hist2") + 2.6) - a - 2.0) * (n - 1), 0, n - 1)); i = min(int(x), n - 2); u = float(ease(np.clip((x - i - .45) / .55, 0, 1))); f = lambda q: Z[q][i].astype(np.float32) * (1 - u) + Z[q][i + 1].astype(np.float32) * u; v = path([(a - 1, 3.5, 55.5, 2000, 0, 0, 0, 0), (z + 1, 3, 56, 1850, 0, 0, 0, 0)])(t); m = cv2.GaussianBlur(f("hist_m") * .1 + 1000, (0, 0), .9); rainmap(v, m, BIG, np.maximum(f("hist_p") * .1 / 5 - .1, 0), np.maximum(f("hist_s") * .1 / 5 - .1, 0), BOX); coast(v)
     L = lows(); j = i + (u > .5); tr = np.array(L); im = end()
     for k in range(j + 1): p = v.px(L[k][0], L[k][1]); q = H / 1440; al = .35 + .65 * (k == j); cv2.circle(im, (int(p[0] * q * 16), int(p[1] * q * 16)), int((20 if k == j else 11) * q * 16), tuple(int(c * al) for c in HOT), -1, cv2.LINE_AA, 4)
     d = np.datetime64("2027-01-01T00") - np.timedelta64(int(240 - Z["hist_st"][j]), "h"); s = str(d); text(im, 78, 66, "Midnight on New Year's Eve, as forecast on", "s", 40, SAND); text(im, 72, 116, f"{int(s[8:10])} December, {'midday' if s[11:13] == '12' else 'midnight'}", "d", 110, IVORY); q = H / 1440
@@ -220,20 +220,20 @@ def doubt(t):
 FA, FB = (-14, 47, 9, 58), (-46, 55, -8, 68)
 def fork(t):
     a, z = S_("fork"), Z_("fork"); k = b0("fork2") - .2; h = MID - 14 + 62 * E(t, a + .6, a + 9.5) if t < k + .4 else MID - 14 + 62 * E(t, k + .6, k + 9.0); u = E(t, k - .5, k + .5); v = View(-9.0, 57.6, 2650); G.clear()
-    for i, (n, near) in enumerate((("snowy", FA), ("bare", FB))):
-        G.tile(i * 1284, 0, 1276, 1440); lit = mix(1, .5, u) if i == 0 else mix(.5, 1, u); hh = (h if t < k + .4 else MID + 48) if i == 0 else (MID - 14 if t < k + .4 else h); r, s = wet(n + "_p", n + "_s", "fork_steps", hh); m = slp(n + "_m", Z["fork_steps"], hh); G.map(v, fields=[(r, BOX, RL, 1), (s, BOX, SL, 1)], iso=(m, BIG, 4, .92, 2.8, ISO), land=LAND, sea=SEA, lit=lit); G.lines(v, CA, CB, (.9 * lit, .96 * lit, lit, .82), w=2.2); T, R = centres(n + "_m", "fork_steps", BIG, 1, near, MID + 12); o = (T <= hh + .01) & (T >= MID - 14); Q = R[o]; len(Q) > 2 and G.lines(v, Q[:-1, :2], Q[1:, :2], (1.0 * lit, .22 * lit, .14 * lit, .95), w=9)
+    for i, (n, near) in enumerate((("snowy", FA), ("mild", FB))):
+        G.tile(i * 1284, 0, 1276, 1440); lit = mix(1, .5, u) if i == 0 else mix(.5, 1, u); hh = (h if t < k + .4 else MID + 48) if i == 0 else (MID - 14 if t < k + .4 else h); r, s = wet(n + "_p", n + "_s", "fork_steps", hh); m = slp(n + "_m", Z["fork_steps"], hh); G.map(v, fields=[(r, BOX, RL, 1), (s, BOX, SL, 1)], iso=(m, BIG, 4, .92, 2.8, ISO), land=LAND, sea=SEA, lit=lit); G.coast(v, "all", CA, CB, (.9 * lit, .96 * lit, lit, .82), 2.2); T, R = centres(n + "_m", "fork_steps", BIG, 1, near, MID + 12); o = (T <= hh + .01) & (T >= MID - 14); Q = R[o]; len(Q) > 2 and G.lines(v, Q[:-1, :2], Q[1:, :2], (1.0 * lit, .22 * lit, .14 * lit, .95), w=9)
     G.tile(); im = end()
-    for i, n in enumerate(("snowy", "bare")):
+    for i, n in enumerate(("snowy", "mild")):
         lit = (1 - u * .5) if i == 0 else (.5 + u * .5); T, R = centres(n + "_m", "fork_steps", BIG, 1, (FA, FB)[i], MID + 12); hh = (h if t < k + .4 else MID + 48) if i == 0 else (MID - 14 if t < k + .4 else h); c = [np.interp(hh, T, R[:, j]) for j in range(3)]; q = v.px(c[0], c[1], 1440, 1276); x = i * 1284 + q[0]
-        if i * 1284 + 40 < x < i * 1284 + 1236 and 220 < q[1] < 1320 and T[0] - 1 < hh < T[-1] + 1: text(im, x, q[1] - 60, "L", "d", 112, HOT, lit, "m"); text(im, x, q[1] + 60, f"{c[2]:.0f}", "b", 32, IVORY, lit, "m")
-        w, d, m, *_ = when(hh + .01); text(im, i * 1284 + 72, 66, f"{w} {d} {m}", "s", 38, SAND, lit); text(im, i * 1284 + 68, 112, ("Dives south", "Stays north")[i], "d", 120, (SNOW, AMBER)[i], lit)
-    credit(im, f"Runs {SNOWY + 1} and {BARE + 1} of 51. " + MADE); return im
+        if i * 1284 + 40 < x < i * 1284 + 1236 and 90 < q[1] < 1060 and T[0] - 1 < hh < T[-1] + 1: text(im, x, q[1] - 60, "L", "d", 112, HOT, lit, "m"); text(im, x, q[1] + 60, f"{c[2]:.0f}", "b", 32, IVORY, lit, "m")
+        w, d, m, *_ = when(hh + .01); text(im, i * 1284 + 72, 1120, f"{w} {d} {m}", "s", 38, SAND, lit); text(im, i * 1284 + 68, 1166, ("Dives south", "Stays north")[i], "d", 120, (SNOW, AMBER)[i], lit)
+    credit(im, f"Runs {SNOWY + 1} and {J['mild'] + 1} of 51. " + MADE); return im
 # ── how likely is snow ──
-def snow(t):
+def snow(t, part=0):
     a, z = S_("snow"), Z_("snow"); k, k3 = b0("snow2") - .3, b0("snow3") - .3
-    if t < k or t > k3:
-        v = path([(a - 1, -3.6, 55.2, 1380, 0, 0, .14, 0), (k + 1, -3.2, 54.6, 1200, 0, 0, .14, 0), (z + 1, -3.0, 54.2, 1050, 0, 0, .14, 0)])(t); field(v, sm("psnow", None, 1.2), BOX, PL); im = end(); q = t < k
-        text(im, 78, 66, "Chance of a centimetre of snow falling" if q else "1 and 2 January", "s", 40, SAND); text(im, 72, 116, "1 and 2 January" if q else "Falling isn't settling", "d", 118); cities(im, v, UKC, lambda c: f"{J['psnow'][c] / 51 * 100:.0f}%", lambda c: c, t, a + .9, k + 5 if q else 1e9, 62, .12); credit(im, "Share of the 51 runs with at least 1 mm of snow, melted, about a centimetre fresh. " + MADE); return im
+    if part != 1:
+        v = path([(a - 1, -3.6, 55.2, 1380, 0, 0, .14, 0), (k + 1, -3.4, 54.7, 1300, 0, 0, .18, 0), (k3 - .6, -3.2, 54.7, 1340, 0, 0, .30, 0), (z + 1, -3.0, 54.6, 1290, 0, 0, .30, 0)])(t); field(v, sm("psnow", None, 1.2), BOX, PL); im = end(); q = part == 0
+        text(im, 78, 66, "Chance of a centimetre of snow falling" if q else "1 and 2 January", "s", 40, SAND); text(im, 72, 116, "1 and 2 January" if q else "Falling isn't settling", "d", 118); cities(im, v, UKC, lambda c: f"{J['psnow'][c] / 51 * 100:.0f}%", lambda c: c, t, a + .9, 1e9, 62, .12) if q else cities(im, v, UKC, lambda c: f"{J['psnow'][c] / 51 * 100:.0f}%", lambda c: c, -1e3 + 1e4, 0, 1e9); credit(im, "Share of the 51 runs with at least 1 mm of snow, melted, about a centimetre fresh. " + MADE); return im
     u = E(t, k + .8, k + 3.0); wall(MID + 48, order=u); im = end(); r = H / 1440
     for i in range(51): c = POS[i] * (1 - u) + PO2[i] * u; al = E(t, k + 2.8, k + 3.6); text(im, c[0] * PWZ + 18, c[1] * 240 + 12, f"{SH[i]:.0f}%", "b", 38, IVORY, al)
     rise(im, t, k + .4, 1e9, 1734, 1232, "England with snow,", "d", 62); rise(im, t, k + .6, 1e9, 1734, 1310, "most to least, 1 and 2 January", "s", 42, BLUE); return im
@@ -241,7 +241,7 @@ def snow(t):
 RV = [("hr", "Europe", "ECMWF", "hr_st", HRB, HRB), ("aifs", "Europe's newcomer", "AIFS, taught by the past", "aifs_st", BIG, BOX), ("gfs", "America", "GFS", "gfs_st", BIG, BOX), ("ukmo", "Met Office", "Global model", "ukmo_st", BIG, BOX)]
 def rivals(t):
     a, z = S_("riv"), b0("riv2") + 3.4; h = MID - 12 + 36 * E(t, a + .5, z - 2.5); v = View(-3, 55.0, 2300); G.clear()
-    for i, (n, *_, st, mb, rb) in enumerate(RV): G.tile((i % 2) * 1283, (i // 2) * 723, 1277, 717); r, s = wet(n + "_p", n + "_s", st, h); m = slp(n + "_m", Z[st], h); G.map(v, fields=[(r, rb, RL, 1), (s, rb, SL, 1)], iso=(m, mb, 4, .9, 2.4, ISO), land=LAND, sea=SEA); G.lines(v, CA, CB, (.9, .96, 1, .82), w=1.8)
+    for i, (n, *_, st, mb, rb) in enumerate(RV): G.tile((i % 2) * 1283, (i // 2) * 723, 1277, 717); r, s = wet(n + "_p", n + "_s", st, h); m = slp(n + "_m", Z[st], h); G.map(v, fields=[(r, rb, RL, 1), (s, rb, SL, 1)], iso=(m, mb, 4, .9, 2.4, ISO), land=LAND, sea=SEA); G.coast(v, "all", CA, CB, (.9, .96, 1, .82), 1.8)
     G.tile(); im = end(); w, d, m, hh, _ = when(h + .01); f = [a + .3, cue("riv1", "one") - .2, cue("riv1", "americans") - .2, cue("riv1", "met|office") - .2]
     for i, (_, big_, low, *_) in enumerate(RV): x, y = (i % 2) * 1283 + 48, (i // 2) * 723 + 36; al = fade(t, f[i]); text(im, x, y, big_, "d", 76, IVORY, al); text(im, x + 4, y + 94, low, "s", 34, SAND, al)
     text(im, 1280, 676, f"{w} {d} {m}, {hh:02d}:00", "b", 40, IVORY, 1, "m"); return im
@@ -255,20 +255,20 @@ def league(t):
     for l, d in BD: text(im, X(d), 1240, f"{d}", "d", 60, IVORY, .95, "m")
     text(im, X(1) - 60, 1310, "days ahead", "s", 36, SAND); text(im, 72, 74, "Marked against real rain", "d", 104); text(im, 78, 214, "Britain, since October. Higher is better", "s", 40, SAND); text(im, 262, Y(0) - 52, "no better than saying tomorrow will be like today", "s", 34, SAND, E(t, a + .4, a + 1)); credit(im, f"Our own scoring against gauge-corrected radar: about {J['bench_n']['d5']} forecasts each"); return im
 # ── how much, and how sure ──
-def totals(t):
+def totals(t, part=0):
     a, z = S_("acc"), Z_("acc"); k, k3 = b0("acc2") - .3, b0("acc3") - .3
-    if t < k:
-        q = cue("acc1", "alps"); al = E(t, q - .7, q + .3); v = path([(a - 1, 9, 47.5, 2500, 12, 0, 0, 0), (k + 1, 13, 45.3, 1500, 12, 0, 0, 0)])(t); G.map(v, fields=[(sm("rain", 1, .7), BOX, CL, 1 - al), (sm("snowtot", None, .7), BOX, AL, al)], land=1.0, sea=SEA, on=1); coast(v); im = end()
+    if part == 0:
+        q = cue("acc1", "alps"); al = E(t, q - .7, q + .3); v = path([(a - 1, 5, 47.0, 2250, 0, 0, 0, 0), (k + 1, 13, 45.3, 1500, 0, 0, 0, 0)])(t); G.map(v, fields=[(sm("rain", 1, .7), BOX, CL, 1 - al), (sm("snowtot", None, .7), BOX, AL, al)], land=1.0, sea=SEA, on=1); coast(v); im = end()
         rise(im, t, a + .2, q - .6, 78, 66, "Rain by 5 January, middle of the 51", "s", 40, SAND); big(im, t, a + .3, q - .6, 72, 116, "The soaking", 130); big(im, t, q - .3, 1e9, 72, 116, "The snow that's sure", 130, SNOW); tag(im, v, 17.75, 43.5, f"{J['adria'][2]:.0f} mm", "above the Adriatic", fade(t, a + 2.2, q - .5), IVORY, 84); s = Z["snowtot"][76:88, 124:160]; m = np.unravel_index(s.argmax(), s.shape); tag(im, v, (124 + m[1]) / 4 - 25, 66 - (76 + m[0]) / 4, f"{s.max() * .1:.0f} cm", "of new snow, high in the Alps", E(t, q + .3, q + 1), IVORY, 84, dy=-60)
         credit(im, "Totals from now to 5 January. New snow: about 1 cm for each 1 mm of water. " + MADE); return im
-    if t >= k3:
+    if part == 2:
         v = View(-1.6, 52.2, mix(960, 800, (t - k3) / (z - k3))); q = J["se"]; g = cue("acc3", "south") - .2; G.clear()
-        for i, l in enumerate((2, 0)): G.tile(i * 1284, 0, 1276, 1440); G.map(v, fields=[(sm("rain", l, .7), BOX, ML, 1)], land=1.0, sea=SEA, on=1); G.lines(v, CA, CB, (.9, .96, 1, .9), w=2.4)
+        for i, l in enumerate((2, 0)): G.tile(i * 1284, 0, 1276, 1440); G.map(v, fields=[(sm("rain", l, .7), BOX, ML, 1)], land=1.0, sea=SEA, on=1); G.coast(v, "all", CA, CB, (.9, .96, 1, .9), 2.4)
         G.tile(); im = end()
         for i, (l, n) in enumerate(((3, "Wet end"), (1, "Dry end"))): x = i * 1284 + 68; text(im, x, 84, n, "d", 110, (BLUE, AMBER)[i]); big(im, t, g + i * .5, 1e9, x, 1090, f"{q[l]:.0f} mm", 170, IVORY); rise(im, t, g + .3 + i * .5, 1e9, x + 6, 1290, "South-east England", "s", 40, SAND)
         credit(im, "Rain by 5 January. " + MADE); return im
     v = View(4.5, 50.5, 3000); G.clear(); c = [cue("acc2", w) - .3 for w in ("dry", "middle", "wet")]
-    for i in range(3): G.tile(i * 856, 0, 848, 1440); e = E(t, c[i], c[i] + 1.1); G.map(v, fields=[(sm("rain", 1, .7) * (1 - e) + sm("rain", i, .7) * e, BOX, CL, 1)], land=1.0, sea=SEA, on=1, lit=mix(.62, 1, e)); G.lines(v, CA, CB, (.9, .96, 1, .82), w=2.0)
+    for i in range(3): G.tile(i * 856, 0, 848, 1440); e = E(t, c[i], c[i] + 1.1); G.map(v, fields=[(sm("rain", 1, .7) * (1 - e) + sm("rain", i, .7) * e, BOX, CL, 1)], land=1.0, sea=SEA, on=1, lit=mix(.62, 1, e)); G.coast(v, "all", CA, CB, (.9, .96, 1, .82), 2.0)
     G.tile(); im = end(); r = [float(J["england"][q]) for q in (1, 2, 3)]
     for i, n in enumerate(("Dry end", "Middle", "Wet end")): big(im, t, c[i], 1e9, i * 856 + 52, 84, n, 104, (AMBER, IVORY, BLUE)[i]); rise(im, t, c[i] + .4, 1e9, i * 856 + 56, 214, f"England {r[i]:.0f} mm", "s", 42)
     credit(im, "One in ten runs is drier than the left, one in ten wetter than the right. " + MADE); return im
@@ -278,10 +278,10 @@ def read(t):
     big(im, t, p + 1.0, 1e9, 72, 100, "A picture, not a forecast", 130); return im
 def answer(t):
     a, z = S_("end"), DUR; k, k2 = cue("end1", "after|days") - .8, b0("end2") - .3; h = MID - 6 + 12 * float(np.clip((t - a) / (k2 - a), 0, 1)); v = path([(a - 1, -3.2, 54.8, 1500, 0, 0, .10, 0), (k2 - .5, -3.2, 54.6, 1380, 0, 0, .10, 0), (k2 + 3, 6, 50.5, 2650, 0, 0, .36, 0), (z + 1, 6, 50.3, 2550, 0, 0, .36, 0)])(t); u = E(t, k2 - .4, k2 + 1.2); r, s = wet("hr_p", "hr_s", "hr_st", h); G.map(v, fields=[(sm("t_mid"), BOX, TL, mix(.75, 1, u)), (r, HRB, RL, 1 - u), (s, HRB, SL, 1 - u)], iso=(slp("hr_m", Z["hr_st"], h), HRB, 4, .8, 2.4, ISO), land=LAND, sea=SEA, on=(1, 0, 0)); coast(v); im = end(fade=1 - E(t, z - 1.2, z - .1)); q = 1 - E(t, z - 1.6, z - 1.0)
-    big(im, t, a + .5, k, 72, 96, "Snow at midnight?", 130); big(im, t, a + 2.0, k, 72, 262, "Almost certainly not", 130, AMBER); big(im, t, k, k2 - .2, 72, 96, "After that?", 130); big(im, t, k + .6, k2 - .2, 72, 262, "Ask on Thursday", 130, BLUE); cities(im, v, ["Edinburgh", "Manchester", "London", "Dublin", "Paris", "Berlin", "Rome", "Lisbon", "Madrid", "Vienna", "Oslo", "Stockholm", "Warsaw", "Athens"], lambda c: deg(J["mid"][c][2]), lambda c: c, t, k2 + 2.2, z - 1.5, 58, .06); big(im, t, k2 + .4, z - 1.5, 72, 96, "Where will you be", 130); big(im, t, k2 + .6, z - 1.5, 72, 250, "at midnight?", 130, AMBER)
+    big(im, t, a + .5, k, 72, 96, "Snow at midnight?", 130); big(im, t, a + 2.0, k, 72, 262, "Probably not. But look up", 130, AMBER); big(im, t, k, k2 - .2, 72, 96, "After that?", 130); big(im, t, k + .6, k2 - .2, 72, 262, "Ask on Thursday", 130, BLUE); cities(im, v, ["Edinburgh", "London", "Dublin", "Paris", "Berlin", "Rome", "Madrid", "Vienna", "Oslo", "Stockholm", "Warsaw"], lambda c: deg(J["mid"][c][2]), lambda c: c, t, k2 + 2.2, z - 1.5, 58, .06); big(im, t, k2 + .4, z - 1.5, 72, 96, "Where will you be", 130); big(im, t, k2 + .6, z - 1.5, 72, 250, "at midnight?", 130, AMBER)
     if q > .5: credit(im, MADE)
     return im
-CUT = [(0, hook, 0), (S_("wall"), tiles, 0), (b0("wall2") - .3, promise, .5), (S_("now"), radar, .5), (S_("week"), week, .5), (S_("mid"), midnight, .5), (S_("hist"), history, .5), (S_("plume"), plume, .5), (S_("why"), nudge, .5), (b0("why2") - .3, doubt, .5), (S_("fork"), fork, .5), (S_("snow"), snow, .5), (S_("riv"), rivals, .5), (b0("riv2") + 3.4, league, .5), (S_("acc"), totals, .5), (S_("read"), read, .5), (S_("end"), answer, .5)]
+CUT = [(0, hook, 0), (S_("wall"), tiles, 0), (b0("wall2") - .3, promise, .5), (S_("now"), radar, .5), (S_("week"), week, .5), (S_("mid"), midnight, .5), (S_("hist"), history, .5), (S_("plume"), plume, .5), (S_("why"), nudge, .5), (b0("why2") - .3, doubt, .5), (S_("fork"), fork, .5), (S_("snow"), snow, .5), (b0("snow2") - .3, lambda t: snow(t, 1), .5), (b0("snow3") - .3, lambda t: snow(t, 2), .5), (S_("riv"), rivals, .5), (b0("riv2") + 3.4, league, .5), (S_("acc"), totals, .5), (b0("acc2") - .3, lambda t: totals(t, 1), .5), (b0("acc3") - .3, lambda t: totals(t, 2), .5), (S_("read"), read, .5), (S_("end"), answer, .5)]
 def frame(f):
     t = f / FPS; i = max(k for k, c in enumerate(CUT) if t >= c[0] - c[2] / 2); a, fn, d = CUT[i]; im = fn(t)
     if d and t < a + d / 2: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, CUT[i - 1][1](t), 1 - u, 0)
