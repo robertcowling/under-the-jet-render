@@ -262,7 +262,7 @@ def basins(t, a):
 # ── the week of forecasts, as light over the city ──
 def night_sea(t, a, z):
     """the dark Pacific with the coast alight down the right side: the ground the charts lie on"""
-    c = path([(a - 1, -121.9, 36.3, 1720, 14, 24, 36, 1.12, -.02), (z + 1, -121.7, 36.0, 1640, 16, 21, 36, 1.12, -.02)], 1)(t); base(c, "west", .42, .85, night=1.0, haze=.8, expo=.60); outline(c, .9, .5); threads(c, silk(pt("2026-12-31T00:00"), .6, z - a + 1, 6000, (-150, -112, 24, 48), 240., 200, 70), t - a, .20, .0022); return finish(bloom=.95, th=.42)
+    c = path([(a - 1, -121.9, 36.3, 1720, 14, 24, 36, 1.26, -.02), (z + 1, -121.7, 36.0, 1640, 16, 21, 36, 1.26, -.02)], 1)(t); base(c, "west", .42, .85, night=1.0, haze=.8, expo=.60); outline(c, .9, .5); threads(c, silk(pt("2026-12-31T00:00"), .6, z - a + 1, 6000, (-150, -112, 24, 48), 240., 200, 70), t - a, .20, .0022); return finish(bloom=.95, th=.42)
 def stroke(im, P, col, w, a=1.0):
     if a < .01 or len(P) < 2: return
     m = np.zeros((H, W), np.uint8); cv2.polylines(m, [np.round(np.asarray(P) * Q * 16).astype(np.int32)], False, 255, max(1, int(round(w * Q))), cv2.LINE_AA, 4); blend(im, m, col, a)
@@ -271,7 +271,7 @@ def glows(im, L, r=13):
     """lines with light round them: (points, colour, width, strength)"""
     q = np.zeros((H // 4, W // 4, 3), np.float32); any_ = False
     for P, col, w, a in L:
-        if a > .01 and len(P) > 1: m = np.zeros((H // 4, W // 4), np.uint8); cv2.polylines(m, [np.round(np.asarray(P) * Q * 4).astype(np.int32)], False, 255, max(1, int(round(w * Q / 2.4))), cv2.LINE_AA, 4); q += m[..., None] / 255.0 * np.array(col, np.float32) * a * (1 if w > 5 else .035); any_ = True
+        if a > .01 and len(P) > 1: m = np.zeros((H // 4, W // 4), np.uint8); cv2.polylines(m, [np.round(np.asarray(P) * Q * 4).astype(np.int32)], False, 255, max(1, int(round(w * Q / 2.4))), cv2.LINE_AA, 4); c_ = m[..., None] / 255.0 * np.array(col, np.float32) * a; q = np.where(m[..., None] > 0, q * (1 - m[..., None] / 255.0 * a) + c_, q) if w > 5 else q + c_ * .035; any_ = True
     if any_: q = cv2.resize(cv2.GaussianBlur(q, (0, 0), r * Q / 4) + cv2.GaussianBlur(q, (0, 0), 3 * r * Q / 4) * .8, (W, H)); np.clip(im + q, 0, 255, out=q); im[:] = q.astype(np.uint8)
     for P, col, w, a in L: stroke(im, P, tuple(np.array(col) * .55 + 255 * .45), w, a)
 def grids(im, x0, x1, y, ys, a):
@@ -300,10 +300,10 @@ def pick():
 STALL, MOVE = json.loads(os.environ["UTJ_PAIR"]) if "UTJ_PAIR" in os.environ else pick()
 def unc1(t):
     a, p = S_("unc"), b0("unc2") - .3; X = panes(2); clear()
-    for x, k, w0 in zip(X, (STALL, MOVE), (a + .2, cue("unc1", "other", .72) - .3)): c = window_cam(x, -120.55, 36.0, 1560 - 6 * (t - a), 0, 0, 32, .05); view(x, c, rainmap(f"m{k}", "west"), expo=.16 + .84 * float(ease((t - w0) / .8)))
+    for x, k, w0 in zip(X, (STALL, MOVE), (a + .2, cue("unc1", "other", .72) - .3)): c = window_cam(x, -121.05, 36.0, 1560 - 6 * (t - a), 0, 0, 32, .05); view(x, c, rainmap(f"m{k}", "west"), expo=.16 + .84 * float(ease((t - w0) / .8)))
     im = finish(bloom=.5, th=.8); scrim(im, top=430, bottom=290, a=.7); head(im, t, a + .1, 1e3, "1. Does it stall?", None); text(im, 2488, 122, "Two of the 51 forecasts, made at the same moment", "s", 46, IVORY, fade(t, a + .3), "r")
     for x, k, n, w0 in zip(X, (STALL, MOVE), ("It parks", "It moves on"), (cue("unc1", "one", .45) - .2, cue("unc1", "other", .72) - .2)):
-        c = window_cam(x, -120.55, 36.0, 1560 - 6 * (t - a), 0, 0, 32, .05); f = fade(t, w0); text(im, x[0] + 72, 240, n, "d", 130, GOLD, f)
+        c = window_cam(x, -121.05, 36.0, 1560 - 6 * (t - a), 0, 0, 32, .05); f = fade(t, w0); text(im, x[0] + 72, 240, n, "d", 130, GOLD, f)
         for pl, nm, dx, dy in ((BIG, "Big Sur", -210, 10), (LA, "Los Angeles", -330, 0)): mark(im, c, *pl, f"{val(f'm{k}', *pl):.1f}″", nm, f, dx, dy, IVORY, 140, "r", 54)
     legend(im, 1010, 1264, 1, w=182, h=42, title=None, s=40); text(im, 980, 1256, "inches", "b", 42, IVORY, 1, "r"); credit(im, f"ECMWF ensemble, run of {RZ}"); return im
 def unc2(t):
@@ -321,7 +321,7 @@ def snowmap():
 def unc3(t):
     q, z = b0("unc3") - .3, Z_("unc"); c = path([(q - 1, -121.6, 38.2, 1500, 30, 18, 36, .34, -.02), (z + 1, -120.9, 37.4, 1330, 32, 24, 36, .34, -.02)], 1.2)(t); f = float(ease((t - q - .2) / 1.4)); earth(c, "west0.420.8", lambda: ground("west", .42, .8), "west", night=1.0, haze=.9, wipe=mix(1.02, -.02, f) if f < 1 else -9, name2="snow", make2=snowmap) if f < 1 else earth(c, "snow", snowmap, "west", night=1.0, haze=.9); outline(c, .8, .5); im = finish(bloom=.7, th=.72); scrim(im, left=1250, a=.55); head(im, t, q + .1, 1e3, "3. Rain, or snow?", None, s=140); y = 300
     for w0, col, n, s in ((cue("unc3", "snow", .1) - .2, SNOW, "White: snow", "the north and the high Sierra"), (cue("unc3", "rain", .7) - .5, (110, 190, 255), "Blue: rain", "it runs straight off")): rise(im, t, w0, 1e3, 90, y, n, "d", 124, col); rise(im, t, w0 + .15, 1e3, 96, y + 156, s, "s", 58, IVORY, by=12); y += 300
-    w0 = cue("unc3", "seven", .45) - .3; mark(im, c, *DON, "7 ft or more", "Donner Pass: about 80% likely", fade(t, w0), -560, 250, GOLD, 130, "r", 54); pin(im, c, *LA, "Los Angeles", fade(t, q + .5), "l", 54); pin(im, c, *SF, "San Francisco", fade(t, q + .5), "r", 54); credit(im, f"ECMWF ensemble average, run of {RZ}. Donner Pass: National Weather Service"); return im
+    w0 = cue("unc3", "seven", .45) - .3; mark(im, c, *DON, "7 ft or more", "Donner Pass: about 80% likely", fade(t, w0), 400, -350, GOLD, 130, "l", 54); pin(im, c, *LA, "Los Angeles", fade(t, q + .5), "l", 54); pin(im, c, *SF, "San Francisco", fade(t, q + .5), "r", 54); credit(im, f"ECMWF ensemble average, run of {RZ}. Donner Pass: National Weather Service"); return im
 def unc(t): return melt(t, [(0, lambda: unc1(t)), (b0("unc2") - .5, lambda: unc2(t)), (b0("unc3") - .5, lambda: unc3(t))])
 # ── before ──
 def hist1(t):
@@ -369,8 +369,8 @@ def warn2(t):
 WK = {"Flood Watch": (60, 150, 255), "High Wind Watch": (250, 180, 50), "Coastal Flood Watch": (60, 230, 200), "Winter Storm Watch": (236, 240, 255)}
 def warn3(t):
     q = b0("warn3") - .3; c = WC(t); d = js("alerts"); W_ = [("Flood Watch", max(cue("warn3", "flood", .1) - .5, q + .1), "Flood watch", "Tuesday afternoon into Saturday"), ("High Wind Watch", cue("warn3", "wind", .5) - .5, "High wind watch", "Tuesday to Wednesday"), ("Coastal Flood Watch", cue("warn3", "coastal", .72) - .4, "Coastal flood watch", "Tuesday evening to Friday")]
-    said = " ".join(w[2].lower() for w in BT["warn3"]["words"]); W_ = [w for w in W_ if "watch" not in said or w[0] == "Flood Watch" or w[0].split()[0].lower() in said]; W_ = sorted(W_ + ([("Winter Storm Watch", cue("warn3", "winter|snow", .3) - .4, "Winter storm watch", "Tuesday to Saturday, the mountains")] if "winter" in said or "snow" in said or "watch" not in said else []), key=lambda x: x[1]); tex = lambda ev: lit(c, paint(ev, "west", [([r for x in d["alerts"] if x["event"] == ev for s in x["zones"] for r in rings(d["zones"][s]["geo"])], WK[ev])], .40, .7, .80), .8, .5)
-    im = melt(t, [(0, lambda: lit(c, ("west.40.7", lambda: ground("west", .40, .7), "west"), .8, .5))] + [(w0, lambda ev=ev: tex(ev)) for ev, w0, _, _ in W_]); scrim(im, left=1250, a=.5); rise(im, t, q + .1, 1e3, 90, 80, "In force now", "d", 170, GOLD); r = str(d["read"]); h = np.datetime64(r.replace("Z", "")) - np.timedelta64(8, "h"); hh = int(str(h)[11:13]); text(im, 98, 296, f"Sunday, December 27, {(hh - 1) % 12 + 1}:{str(h)[14:16]} {'pm' if hh > 11 else 'am'} Pacific", "s", 54, IVORY, fade(t, q)); dy = {4: 215, 3: 260}.get(len(W_), 300)
+    said = " ".join(w[2].lower() for w in BT["warn3"]["words"]); W_ = [w for w in W_ if "watch" not in said or w[0] == "Flood Watch" or w[0].split()[0].lower() in said]; W_ = sorted(W_ + ([("Winter Storm Watch", cue("warn3", "winter|snow", .3) - .4, "Winter storm watch", "Tuesday to Saturday, the mountains")] if "winter" in said or "snow" in said or "watch" not in said else []), key=lambda x: x[1]); names = [w[0] for w in W_]; tex = lambda ev: (lambda up: lit(c, paint("+".join(up), "west", [([r for x in d["alerts"] if x["event"] == e for s in x["zones"] for r in rings(d["zones"][s]["geo"])], WK[e]) for e in up], .40, .7, .80), .8, .5))(names[:names.index(ev) + 1])
+    im = melt(t, [(0, lambda: lit(c, ("west.40.7", lambda: ground("west", .40, .7), "west"), .8, .5))] + [(w0, lambda ev=ev: tex(ev)) for ev, w0, _, _ in W_]); scrim(im, left=1250, a=.5); rise(im, t, q + .1, 1e3, 90, 80, "Watches in force", "d", 170, GOLD); r = str(d["read"]); h = np.datetime64(r.replace("Z", "")) - np.timedelta64(8, "h"); hh = int(str(h)[11:13]); text(im, 98, 296, f"Sunday, December 27, {(hh - 1) % 12 + 1}:{str(h)[14:16]} {'pm' if hh > 11 else 'am'} Pacific", "s", 54, IVORY, fade(t, q)); dy = {4: 215, 3: 260}.get(len(W_), 300)
     for i, (ev, w0, n, s) in enumerate(W_): last = i + 1 < len(W_) and t > W_[i + 1][1]; k = .9 if last else 1; y = 440 + i * dy; rise_ = 24 * (1 - float(out((t - w0) / .8))); text(im, 96, y, n, "d", 100, post(WK[ev]), fade(t, w0) * k, "l", 0, rise_); text(im, 100, y + 124, s, "s", 56, IVORY, fade(t, w0 + .15) * k, "l", 0, rise_)
     pin(im, c, *SF, "San Francisco", fade(t, q), "l", 54); pin(im, c, *LA, "Los Angeles", fade(t, q), "l", 54); credit(im, "National Weather Service"); return im
 def warn(t): return melt(t, [(0, lambda: warn1(t)), (b0("warn2") - .5, lambda: warn2(t)), (b0("warn3") - .5, lambda: warn3(t))])
@@ -406,7 +406,7 @@ def low(t):
     for tag, fn, box, col, w0 in (("L", np.argmin, (-160, -122, 42, 60), (180, 224, 255), cue("low1", "low", .15) - .2), ("H", np.argmax, (-178, -140, 24, 42), GOLD, cue("low1", "high", .45) - .4)): m = (la[:, None] > box[2]) & (la[:, None] < box[3]) & (lo[None] > box[0]) & (lo[None] < box[1]); i, j = np.unravel_index(fn(np.where(m, p, 9e3 if tag == "L" else 0)), p.shape); x, y, ok = P_(c, lo[j], la[i]); f = fade(t, w0); text(im, x, y - 190, tag, "d", 280, col, f, "m", shadow=2.2); text(im, x, y + 110, f"{p[i, j]:.0f} mb", "b", 66, IVORY, f, "m", shadow=2.2)
     d, m, q = clock(h); head(im, t, a + .2, 1e3, "What’s aiming it", f"{d}, {m}, {q}. Lines join equal pressure"); pin(im, c, *SF, "San Francisco", e, "r", 54); credit(im, EC); return im
 def end(t):
-    a, m, z = S_("end"), b0("end2") - .3, Z_("end"); h0, per = pt("2026-12-31T06:00"), .5; c = path([(a - 1, -124.5, 36.4, 2300, 32, 14, 36, .34, .0), (m - 1.2, -123.5, 35.6, 2100, 34, 18, 36, .34, .0), (m + 3.0, -139, 32, 7000, 20, -4, 38, .32, .0), (z + 2, -146, 30, 9000, 14, -10, 38, .32, .02)], 1.0)(t); base(c, near=float(ease((np.log(6400) - np.log(c.dist)) / .9)), night=1.6, haze=1.1); outline(c); mist(c, h0 + per * (t - a), .55); threads(c, silk(h0, per, z - a + 1, 15000, (-180, -106, 16, 56), seed=8), t - a, .62, .0023, 13, 84); im = finish(bloom=.95, th=.45, vig=.25); w = cue("end1", "latest", .65) - .4
+    a, m, z = S_("end"), b0("end2") - .3, Z_("end"); h0, per = pt("2026-12-31T06:00"), .5; c = path([(a - 1, -124.5, 36.4, 2300, 32, 14, 36, .34, .0), (m - 1.2, -123.5, 35.6, 2100, 34, 18, 36, .34, .0), (m + 3.0, -139, 32, 7000, 20, -4, 38, .32, .0), (z + 2, -146, 30, 9000, 14, -10, 38, .32, .02)], 1.0)(t); base(c, near=float(ease((np.log(6400) - np.log(c.dist)) / .9)), night=1.6, haze=1.1); outline(c); mist(c, h0 + per * (t - a), .55); threads(c, silk(h0, per, z - a + 1, 15000, (-180, -106, 16, 56), seed=8), t - a, .85, .0023, 13, 84); im = finish(bloom=.95, th=.45, vig=.25); w = cue("end1", "latest", .65) - .4
     rise(im, t, cue("end1", "stalls", .35) - .5, w, 90, 90, "Slower: more rain", "d", 150, GOLD); rise(im, t, cue("end1", "hurries", .5) - .4, w, 90, 270, "Faster: less", "d", 150, AQUA); rise(im, t, w + .3, m, 90, 90, "weather.gov", "d", 230, IVORY); f = fade(t, m + 1.2); text(im, 90, 430, "Where will", "d", 250, IVORY, f, shadow=1.8); text(im, 90, 710, "it stop?", "d", 250, IVORY, f, shadow=1.8); credit(im, EC); u = float(ease((t - z + 1.6) / 1.4)); return (im * (1 - u)).astype(np.uint8) if u > 0 else im
 def cover(k):
     """the first picture anybody sees: California huge and lit, the river pouring in, a few huge words"""
@@ -414,7 +414,7 @@ def cover(k):
     if k == "a": c, box = Cam(-124.6, 35.6, 2350, 30, 13, 36, (.22, .02)), (-160, -108, 20, 50)
     else: c, box = Cam(-135, 34.5, 5000, 26, -4, 38, (.16, -.30)), (-180, -106, 15, 56)
     base(c, near=1.0 if k == "a" else float(ease((np.log(6400) - np.log(c.dist)) / .9)), g=.42, night=1.9, haze=1.1); outline(c, 1.0, 1.0); mist(c, h, .45); threads(c, silk(h, .05, 4, 24000, box, 360., 230, 110), 3.5, .34 if k == "a" else .46, .0028); im = finish(bloom=1.0, th=.46, vig=.2, sat=1.2)
-    for j, (w, z, col) in enumerate((("River", 400, IVORY), ("in the sky", 290, IVORY)) if k == "a" else (("Heading for", 230, IVORY), ("California", 330, GOLD))): text(im, 84, (90, 510)[j] if k == "a" else (30, 270)[j], w, "d", z, col, 1, shadow=2.2)
+    for j, (w, z, col) in enumerate((("River", 400, IVORY), ("in the sky", 262, IVORY)) if k == "a" else (("Heading for", 230, IVORY), ("California", 330, GOLD))): text(im, 84, (90, 510)[j] if k == "a" else (30, 270)[j], w, "d", z, col, 1, shadow=2.2)
     return im
 SCN = dict(hook=hook, sat=sat, when=when, low=low, rain=rain, basin=lambda t: basins(t, S_("basin")), conv=conv, unc=unc, hist=hist, warn=warn, end=end)
 def frame(t):

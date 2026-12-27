@@ -1,1 +1,1 @@
-test opening:4:7 rain:100:102 strips:112:114 basin:142:144 chart:180:183 stall:216:218
+test open:4:5 when:52.5:53.0 when2:64.9:65.4 mount:132.4:132.9 basin:157.2:157.7 conv:197.3:197.8 stall:223.0:223.5 peak:233.7:234.2 snow:254.3:254.8 warn:340.4:340.9 end:349.3:349.8

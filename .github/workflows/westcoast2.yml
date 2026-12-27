@@ -37,4 +37,4 @@ jobs:
           python $F --stills out $a $b; date +%s
           python $F --clip $a $b out/$n.mp4 | while read k; do echo "$k $(date +%s)"; done
       - uses: actions/upload-artifact@v4
-        with: {name: "wc2-${{ needs.plan.outputs.n == '0' && strategy.job-index || matrix.i }}", path: out, retention-days: 3}
+        with: {name: "wc2-${{ needs.plan.outputs.n == '0' && format('t{0}', strategy.job-index) || matrix.i }}", path: out, retention-days: 3}
