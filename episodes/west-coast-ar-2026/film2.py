@@ -234,15 +234,21 @@ def rainone(t, every=None):
     for j, (key, nm) in enumerate(MODELS):
         on = float(j == i) * (1 - h) + h; f = fade(t, T[j] - .1); y = 384 + j * 166; col = tuple(np.array(IVORY) * (1 - on) + np.array(GOLD) * on); text(im, 80, y + 30, nm, "b", 70, IVORY, f * mix(.72, 1, on)); text(im, 1010, y - 6, f"{val(key, *SF):.1f}″", "d", 148, col, f * mix(.72, 1, on), "r")
     pin(im, c, *SF, "San Francisco", 1, "l", 50); pin(im, c, *LA, "Los Angeles", 1, "l", 50); legend(im, 72, 1262, fade(t, a + .3), w=146, h=42, title=None, s=40); text(im, 1140, 1312, "inches", "b", 40, IVORY, fade(t, a + .3)); credit(im, CRED()); return im
-VW = dict(sf=(-121.55, 37.25, 2680, -.06), la=(-118.45, 34.22, 830, -.02), mt=(-118.0, 34.32, 640, .0))
-def rainfive(t, k0=None, k1=None, place="la"):
-    X = panes(5); clear(); u = 0 if k1 is None else float(ease((t - k1 + .3) / 1.6)); A, B = VW[place], VW["mt" if place == "la" else "la"]; z = [mix(p, q, u) for p, q in zip(A, B)]; z[2] = np.exp(mix(np.log(A[2]), np.log(B[2]), u)) * (1 - .0012 * (t - (k0 or t))); reg = "west" if place == "sf" else "soc"; C = [window_cam(x, *z[:3], 0, 0, 32, z[3]) for x in X]
-    for x, c, (k, n) in zip(X, C, MODELS): view(x, c, rainmap(k, reg))
-    im = finish(bloom=.5, th=.80); scrim(im, top=360, bottom=520, a=.66); k0, k1 = (0, 1e3) if k0 is None else (k0, k1 or 1e3); nm = dict(sf="San Francisco", la="Los Angeles")[place]; rise(im, t, k0 - .1, k1 - .3, 72, 40, nm, "d", 132); rise(im, t, k1, 1e3, 72, 40, "The mountains behind LA", "d", 132); rise(im, t, k1 + .15, 1e3, 2488, 122, "wettest spot in each", "s", 48, IVORY, "r", 10); text(im, 2488, 122, "Tue 4 am to Fri 4 pm", "s", 48, IVORY, fade(t, k0 - .1, k1 - .3), "r")
-    for i, (x, c, (k, n)) in enumerate(zip(X, C, MODELS)):
-        m = (x[0] + x[1]) / 2; text(im, m, 226, n, "b", 70, IVORY, 1, "m")
-        for p, v, f in ((dict(sf=SF, la=LA)[place], val(k, *dict(sf=SF, la=LA)[place]), fade(t, k0 + i * .1, k1 - .2, .35, .25)), (spotof(k), peak(k), fade(t, k1 + .2 + i * .1, 1e9, .35))):
-            if f > .01: q = P_(c, *p); ring(im, q[0], q[1], 15, IVORY, f); text(im, m, 1006, f"{v:.1f}″", "d", 186, IVORY, f, "m"); text(im, m, 1200, f"{v * IN:.0f} mm", "s", 46, IVORY, f, "m")
+VW = dict(la=(-118.45, 34.22, 1000, -.02), mt=(-118.0, 34.32, 840, .0)); PUSH = .024
+def rainfive(t, k0, k1):
+    """five windows, one camera that never stops closing in. The panels light up as the voice counts them; then the odd one out turns gold"""
+    X = panes(5); clear(); u = float(ease((t - k1 + .3) / 1.6)); A, B = VW["la"], VW["mt"]; z = [mix(p, q, u) for p, q in zip(A, B)]; z[2] = np.exp(mix(np.log(A[2]), np.log(B[2]), u) - PUSH * (t - k0)); C = [window_cam(x, *z[:3], 0, 0, 32, z[3]) for x in X]; go = lambda a, d=.6: float(ease((t - a) / d))
+    a1 = cue("rain3", "four", .16) - .1; s1 = (cue("rain3", "half", .55) - a1) / 5; g1 = cue("rain3", "only", .65) - .1; a2 = cue("rain4", "between", .42) - .1; s2 = (cue("rain4", "forecasts", .68) - a2) / 5; g2 = cue("rain4", "more", .79) - .05; L = []
+    for i in range(5):                                           # how lit each panel is, and how gold its number
+        o1, o2 = float(i == 3), float(i == 2); w1, w2 = go(g1), go(g2); la = (.55 + .45 * go(a1 + i * s1)) * (1 - w1 * (1 - (1.06 if o1 else .70))); mt = (.55 + .45 * go(a2 + i * s2)) * (1 - w2 * (1 - (1.06 if o2 else .70))); v = go(k1 - .3, .8); L.append((mix(la, mt, v), w1 * o1, w2 * o2, mix(w1 * (1 - o1), w2 * (1 - o2), v)))
+    for x, c, (k, n), l in zip(X, C, MODELS, L): view(x, c, rainmap(k, "soc"), expo=l[0])
+    im = finish(bloom=.5, th=.80); scrim(im, top=360, bottom=520, a=.66); rise(im, t, k0 - .1, k1 - .3, 72, 40, "Los Angeles", "d", 132); rise(im, t, k1, 1e3, 72, 40, "The mountains behind LA", "d", 132); rise(im, t, k1 + .15, 1e3, 2488, 122, "wettest spot in each", "s", 48, IVORY, "r", 10); text(im, 2488, 122, "Tue 4 am to Fri 4 pm", "s", 48, IVORY, fade(t, k0 - .1, k1 - .3), "r"); w = cue("rain4", "wettest", .33) - .2
+    for i, (x, c, (k, n), l) in enumerate(zip(X, C, MODELS, L)):
+        m = (x[0] + x[1]) / 2; q = 1 - .24 * l[3]; text(im, m, 226, n, "b", 70, IVORY, (.7 + .3 * min(1, max(0, (l[0] - .55) / .4)) if l[3] < .01 else q), "m")
+        for p, v, r, a, g in ((LA, val(k, *LA), fade(t, k0, k1 - .2, .35, .25), a1 + i * s1, l[1]), (spotof(k), peak(k), fade(t, w + i * .08, 1e9, .35), a2 + i * s2, l[2])):
+            f = fade(t, a, k1 - .2 if p is LA else 1e9, .35, .25) * q; col = tuple(np.array(IVORY) * (1 - g) + np.array(GOLD) * g); s = 186 + 24 * g; n_ = v * float(out((t - a) / .75))
+            if r > .01: e = P_(c, *p); ring(im, e[0], e[1], 15 + 4 * g, col, r)
+            if f > .01: text(im, m + width(f"{v:.1f}″", "d", int(round(s * Q))) / Q / 2, 1006 - (s - 186) * .95, f"{n_:.1f}″", "d", s, col, f, "r"); text(im, m + width(f"{v * IN:.0f} mm", "s", int(round(46 * Q))) / Q / 2, 1200, f"{n_ * IN:.0f} mm", "s", 46, IVORY, f, "r")
     legend(im, 1010, 1264, 1, w=182, h=42, title=None, s=40); text(im, 980, 1256, "inches", "b", 42, IVORY, 1, "r"); credit(im, CRED()); return im
 def rain(t):
     s2, s3 = b0("rain3") - .3, b0("rain4") - .3; return melt(t, [(0, lambda: rainone(t)), (s2 - .2, lambda: rainfive(t, s2, s3))])
