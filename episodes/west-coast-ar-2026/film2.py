@@ -264,7 +264,7 @@ def basins(t, a):
     for b, f in zip(BSN, on): r = np.array(B[b]["ring"]); A_, B_ = xyz(r[:-1, 0], r[:-1, 1], .8), xyz(r[1:, 0], r[1:, 1], .8); [G.strips(c, A_, B_, C, C, np.full(len(A_), w), np.full(len(A_), w)) for C, w in ((np.tile(np.r_[lin((210, 246, 255)), 1.0 * f], (len(A_), 1)), .0040), (np.tile(np.r_[lin((90, 200, 255)), .28 * f], (len(A_), 1)), .0170))]
     im = finish(bloom=.75, th=.62); scrim(im, top=330, a=.5); head(im, t, a + .1, 1e3, "Averaged by river basin", "Tuesday 4 am to Friday 4 pm")
     for b, f, (lo, la, dx, dy, an, nm) in zip(BSN, on, ((-121.5, 40.9, 470, 20, "l", "Sacramento"), (-119.6, 37.55, 430, -20, "l", "San Joaquin"), (-123.0, 38.7, -430, -40, "r", "Russian River"), (-121.2, 36.1, -520, 60, "r", "Salinas"), (-117.4, 33.9, 240, -60, "l", "Santa Ana"))): v, l, h = bnum(b); mark(im, c, lo, la, f"{v:.1f}″", f"{nm}: {l:.1f} to {h:.1f}", f, dx, dy, IVORY, 150, an, 50)
-    legend(im, 72, 1262, fade(t, a + .4), w=146, h=42, title=None, s=40); credit(im, "Middle of five forecasts, with the range. Basins: USGS. Runs of December 27"); return im
+    legend(im, 72, 1262, fade(t, a + .4), w=146, h=42, title=None, s=40); text(im, 1140, 1312, "inches", "b", 40, IVORY, fade(t, a + .4)); credit(im, "Middle of five forecasts, with the range. Basins: USGS. Runs of December 27"); return im
 # ── the week of forecasts, as light over the city ──
 def night_sea(t, a, z):
     """the dark Pacific with the coast alight down the right side: the ground the charts lie on"""
@@ -327,7 +327,7 @@ def snowmap():
 def unc3(t):
     q, z = b0("unc3") - .3, Z_("unc"); c = path([(q - 1, -121.6, 38.2, 1500, 30, 18, 36, .34, -.02), (z + 1, -120.9, 37.4, 1330, 32, 24, 36, .34, -.02)], 1.2)(t); f = float(ease((t - q - .2) / 1.4)); earth(c, "west0.420.8", lambda: ground("west", .42, .8), "west", night=1.0, haze=.9, wipe=mix(1.02, -.02, f) if f < 1 else -9, name2="snow", make2=snowmap) if f < 1 else earth(c, "snow", snowmap, "west", night=1.0, haze=.9); outline(c, .8, .5); im = finish(bloom=.7, th=.72); scrim(im, left=1250, a=.55); head(im, t, q + .1, 1e3, "3. Rain, or snow?", None, s=140); y = 300
     for w0, col, n, s in ((cue("unc3", "snow", .1) - .2, SNOW, "White: snow", "the north and the high Sierra"), (cue("unc3", "rain", .7) - .5, (110, 190, 255), "Blue: rain", "it runs straight off")): rise(im, t, w0, 1e3, 90, y, n, "d", 124, col); rise(im, t, w0 + .15, 1e3, 96, y + 156, s, "s", 58, IVORY, by=12); y += 300
-    w0 = cue("unc3", "seven", .45) - .3; mark(im, c, *DON, "7 ft or more", "Donner Pass: about 80% likely", fade(t, w0), 400, -350, GOLD, 130, "l", 54); pin(im, c, *LA, "Los Angeles", fade(t, q + .5), "l", 54); pin(im, c, *SF, "San Francisco", fade(t, q + .5), "r", 54); credit(im, f"ECMWF ensemble average, run of {RZ}. Donner Pass: National Weather Service"); return im
+    w0 = cue("unc3", "seven", .45) - .3; rise(im, t, w0, 1e3, 90, 930, "7 ft or more", "d", 150, GOLD); rise(im, t, w0 + .15, 1e3, 96, 1118, "Donner Pass: about 80% likely", "s", 58, IVORY, by=12); pin(im, c, *DON, "Donner Pass", fade(t, w0), "l", 54, GOLD, r=14); pin(im, c, *LA, "Los Angeles", fade(t, q + .5), "l", 54); pin(im, c, *SF, "San Francisco", fade(t, q + .5), "r", 54); credit(im, f"ECMWF ensemble average, run of {RZ}. Donner Pass: National Weather Service"); return im
 def unc(t): return melt(t, [(0, lambda: unc1(t)), (b0("unc2") - .5, lambda: unc2(t)), (b0("unc3") - .5, lambda: unc3(t))])
 # ── before ──
 def hist1(t):
