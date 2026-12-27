@@ -97,8 +97,9 @@ def stroke(im, S, col, w, a=1.0, halo=0.0):
     if halo: cv2.polylines(m, R, False, 255, max(1, int(round((w + 4) * Q))), cv2.LINE_AA, 4); blend(im, cv2.GaussianBlur(m, (0, 0), 2.5 * Q + .3), (6, 22, 42), halo * a); m[:] = 0
     cv2.polylines(m, R, False, 255, max(1, int(round(w * Q))), cv2.LINE_AA, 4); blend(im, m, col, a)
 def borders(im, c, a=1.0):
-    if c.dist * KM * c.t * 2 / KM > 5000: draw(im, c, "st", IVORY, 1.8, .45 * a, .3); draw(im, c, "c50", (255, 252, 240), 2.8, .9 * a, .4); return
-    draw(im, c, "st", IVORY, 2.4, .62 * a, .4); draw(im, c, "bd", IVORY, 2.4, .62 * a, .4); draw(im, c, "c10", (255, 252, 240), 2.8, .95 * a, .35)
+    w = float(ease((c.dist * c.t * 2 - 4700) / 900))                 # the plainer far coast takes over gently as the view widens
+    if w < 1: b = a * (1 - w); draw(im, c, "st", IVORY, 2.4, .62 * b, .4); draw(im, c, "bd", IVORY, 2.4, .62 * b, .4); draw(im, c, "c10", (255, 252, 240), 2.8, .95 * b, .35)
+    if w > 0: b = a * w; draw(im, c, "st", IVORY, 1.8, .45 * b, .3); draw(im, c, "c50", (255, 252, 240), 2.8, .9 * b, .4)
 # ── rain colours: one scale for every rain map in the film ──
 RN = [0, .5, 1, 2, 3, 4, 6, 8, 12, 16]; RC = np.array([(92, 128, 150), (96, 158, 196), (74, 176, 232), (52, 206, 214), (120, 226, 160), (252, 226, 104), (255, 164, 60), (240, 84, 66), (214, 48, 132), (250, 190, 240)], np.float32)
 def rcol(v): return np.stack([np.interp(v, RN, RC[:, i]) for i in range(3)], -1)
@@ -124,7 +125,7 @@ def put(im, key, x, y, w, a=1.0, kind="rain", dy=0.0):
 def on(x, y, w, lo, la): return x + (lo - CB[0]) / (CB[2] - CB[0]) * w, y + (CB[3] - la) / (CB[3] - CB[1]) * w * CA["mask"].shape[0] / CA["mask"].shape[1]
 def page(t, k):
     """the open Pacific, quiet, with the same moving air: the ground the charts lie on"""
-    u = t - S_(k); c = path([(-1, -152, 33, 2700, 12, 0, 0), (60, -146, 35, 2700, 12, 0, 0)], 1)(u); globe(c, gain=.62, haze=.3); river(c, at3x(60 + u * .15), .20, lo_=150); threads(60, .15, Z_(k) - S_(k) + 1, 2600, (-172, -128, 20, 48), 330., 200, 60).draw(G, c, u * 60, THREAD, gain=.13, width=.0026, floor=8, full=48); return G.end(bloom=.3, th=.8, vig=.25)
+    u = t - S_(k); c = path([(-1, -152, 33, 2700, 12, 0, 0), (60, -146, 35, 2700, 12, 0, 0)], 1)(u); globe(c, gain=.62, haze=.3); river(c, at3x(60 + u * .15), .20, lo_=150); threads(60, .15, Z_(k) - S_(k) + 1, 2600, (-172, -128, 20, 48), 330., 200, 60).draw(G, c, max(u, 0) * 60, THREAD, gain=.13, width=.0026, floor=8, full=48); return G.end(bloom=.3, th=.8, vig=.25)
 IN = 25.4; FIELD = {}
 def fld(k, f, st=.25, la=50, lo=-128): FIELD[k] = lambda: (f(), st, la, lo)
 fld("ecm", lambda: npz("past")["tp"][-1, 0] / IN); fld("gfs", lambda: npz("gfspast")["tp"][-1] / IN); fld("ukmo", lambda: npz("ukmo")["tp"].squeeze() / IN); fld("gem", lambda: npz("gem")["tp"].squeeze() / IN)
@@ -161,7 +162,7 @@ def foot(im, a):
     h = int(440 * Q); g = (np.linspace(0, 1, h) ** 1.2)[:, None, None] * .50 * a; im[-h:] = (im[-h:] * (1 - g) + np.array((4, 16, 34)) * g).astype(np.uint8)
 def when(t):
     a, z = S_("when"), Z_("when"); k1, k2, k3, k4 = cue("when1", "tuesday") - .2, cue("when1", "evening") - .2, cue("when1", "slides") - .1, cue("when1", "heaviest"); K = [(a, 50), (k1, 55), (k1 + 1.6, 56), (k2 + .6, 62), (k3 + .5, 69), (k4, 116), (z, 124)]; X = np.arange(a - 2, z + 2, 1 / 30); hs = gaussian_filter1d(np.interp(X, *zip(*K)), 12); h = float(np.interp(t, X, hs)); c = path([(a - 1, -128, 38.6, 3000, 12, 0, 0), (k2, -125.5, 38.8, 2350, 12, 0, 0), (z + 1, -123.2, 36.6, 2000, 12, 0, 0)], 1.2)(t)
-    globe(c); river(c, at3x(h), lo_=220, hi_=880); threads(50, 3.2, z - a + 1, 6500, (-150, -108, 24, 50), 420., 150, 44).draw(G, c, (t - a) * 60, THREAD, gain=.42, width=.0021, floor=18, full=62); im = G.end(bloom=.42, th=.75, vig=.2); borders(im, c); veil(im, fade(t, a, 1e3), 0, 520); d, q = clock(h, 1)
+    globe(c); river(c, at3x(h), lo_=220, hi_=880); threads(50, 3.2, z - a + 1, 6500, (-150, -108, 24, 50), 420., 150, 44).draw(G, c, max(t - a, 0) * 60, THREAD, gain=.42, width=.0021, floor=18, full=62); im = G.end(bloom=.42, th=.75, vig=.2); borders(im, c); veil(im, fade(t, a, 1e3), 0, 520); d, q = clock(h, 1)
     text(im, 72, 56, d, "d", 150, IVORY, fade(t, a + .2)); text(im, 80, 250, q + " Pacific time", "s", 56, IVORY, fade(t, a + .2)); f = at3x(h); lit = lambda p: float(np.clip((f[int(round((90 - p[1]) * 2)), int(round((p[0] - .6 + 180) * 2))] - 220) / 160, 0, 1)); 
     for p, n in ((EUR, "Eureka"), (SF, "San Francisco"), (SB, "Santa Barbara"), (LA, "Los Angeles")): pin(im, c, *p, n, fade(t, a + .5), "l" if n[:5] == "Santa" else "r", 62, tuple(np.array(IVORY) * (1 - lit(p)) + np.array(GOLD) * lit(p)), r=13)
     rise(im, t, k4 - .4, 999, 72, 372, "Heaviest rain", "d", 124, GOLD); rise(im, t, cue("when1", "heaviest") - .15, 999, 72, 505, "in the south", "d", 124, GOLD); credit(im, "Moisture flow: ECMWF, run of 06 UTC, December 27"); return im
@@ -169,7 +170,7 @@ def when(t):
 def iso(h):
     p = cv2.GaussianBlur(at3("msl", h), (0, 0), 1.3); g = contourpy.contour_generator(-180 + np.arange(p.shape[1]) * .5, 72 - np.arange(p.shape[0]) * .5, p); return [(v, [xyz(l[:, 0], l[:, 1]) for l in g.lines(v) if len(l) > 24]) for v in range(968, 1045, 8)]
 def low(t):
-    a, z = S_("low"), Z_("low"); h = 72.0; c = path([(a - 1, -146, 44.0, 5200, 18, 0, .0), (z + 1, -144, 43.0, 4900, 18, 0, .0)], 1)(t); globe(c, haze=.45); g = float(ease((t - cue("low1", "squeezed") + .4) / 1.2)); river(c, at3x(h), .30 + .70 * g, lo_=230); threads(72, .02, z - a + 1, 6500, (-180, -105, 14, 62), 620.).draw(G, c, (t - a) * 60, THREAD, gain=.16 + .34 * g, width=.0021, floor=14, full=58); im = G.end(bloom=.4, th=.75, vig=.2); borders(im, c); clean = im.copy(); e = fade(t, a + .2, 1e3, 1.0)
+    a, z = S_("low"), Z_("low"); h = 72.0; c = path([(a - 1, -146, 44.0, 5200, 18, 0, .0), (z + 1, -144, 43.0, 4900, 18, 0, .0)], 1)(t); globe(c, haze=.45); g = float(ease((t - cue("low1", "squeezed") + .4) / 1.2)); river(c, at3x(h), .30 + .70 * g, lo_=230); threads(72, .02, z - a + 1, 6500, (-180, -105, 14, 62), 620.).draw(G, c, max(t - a, 0) * 60, THREAD, gain=.16 + .34 * g, width=.0021, floor=14, full=58); im = G.end(bloom=.4, th=.75, vig=.2); borders(im, c); clean = im.copy(); e = fade(t, a + .2, 1e3, 1.0)
     for v, L in iso(h):
         S = [c.project(X, W, H) for X in L]; stroke(im, [(p, o & (np.abs(p[:, 0] - W / 2) < W)) for p, o in S], (255, 255, 255), 3.6, .9 * e, .35)
         if v in (992, 1008, 1024):
@@ -193,7 +194,7 @@ def rain(t):
             if g > .01: v = fn(k); X, Y = spot(X0, top, w0, u, *(p if u0 < s3 else spotof(k))); ring(im, X, Y, 15, IVORY, g); cx = X0 + pitch * .5 + 10; text(im, cx, bot, f"{v:.1f}″", "d", 164, tuple(np.minimum(rcol(v) * .72 + 80, 255)), g, "m"); text(im, cx, bot + 182, f"{v * 25.4:.0f} mm", "s", 46, IVORY, g, "m")
     for u0, u1, n in ((s1, s2, "San Francisco"), (s2, s3, "Los Angeles"), (s3, 999, "Mountains behind LA")): rise(im, t, u0, u1, 2488, 56, n, "d", 104, GOLD, "r")
     rise(im, t, s3 + .2, 999, 2488, 200, "wettest spot in each forecast", "s", 48, IVORY, "r", 10); scale(im, 1500, 1296, 900, fade(t, a + 1.2), "inches"); credit(im, CRED); return im
-CRED = "Dec 27 runs: ECMWF 06 UTC, GFS 12 UTC, UK and Canada 00 UTC, NOAA WPC 12 UTC"
+CRED = "Dec 27 runs: ECMWF 06 UTC, GFS 12 UTC, UK 00 UTC, Canada 12 UTC, NOAA WPC 12 UTC"
 SOC = (-118.55, 34.35)
 def zoomed(x, y, w, u):
     """where the full state map sits as the window closes in on Southern California: left, top, width"""
@@ -226,11 +227,11 @@ def conv(t):
         e = 1 - float(ease((t - m + .3) / .3)); X0, X1, Y0, Y1, top = 260, 2200, 330, 1190, 7.99; x = lambda r: X0 + 40 + (X1 - X0 - 40) * RT(r) / RT(str(npz("gfspast")["runs"][-1])); y = lambda v: Y1 - (Y1 - Y0) * v / top; i, j = int(round((50 - LA[1]) / .25)), int(round((LA[0] + 128) / .25)); text(im, 72, 62, "Los Angeles: how the forecast changed", "d", 112, IVORY, fade(t, a + .2) * e); text(im, 76, 206, "Rain forecast for Tuesday to Friday", "s", 48, IVORY, fade(t, a + .3) * e); axes(im, X0, X1 + 40, Y0, Y1, (0, 2, 4, 6), top, fade(t, a + .3) * e)
         for d, n in ((22, "Mon"), (23, "Tue"), (24, "Wed"), (25, "Thu"), (26, "Fri")): text(im, x(f"202612{d}12"), 1212, n, "b", 54, IVORY, fade(t, a + .3) * e, "m")
         text(im, X1 + 6, 1212, "Now", "b", 60, GOLD, fade(t, a + .3) * e, "m"); text(im, (X0 + X1) / 2, 1288, "when the forecast was made, Pacific time", "s", 46, IVORY, .9 * e * fade(t, a + .4), "m")
-        from scipy.interpolate import PchipInterpolator as Pc; zp = npz("past"); xr = np.array([x(str(r)) for r in zp["runs"]]); V = zp["tp"][:, :, i, j] / IN; xs = np.linspace(xr[0], xr[-1], 240); g = cue("conv1", "european") - .5; U = mix(xr[0], xr[-1], float(ease((t - g) / 3.0))); f = fade(t, g, 1e3, .5) * e; k = xs <= max(U, xr[0] + 4); qn = lambda q: Pc(xr, np.percentile(V, q, axis=1))(xs)
+        from scipy.interpolate import PchipInterpolator as Pc; zp = npz("past"); xr = np.array([x(str(r)) for r in zp["runs"]]); V = zp["tp"][:, :, i, j] / IN; xs = np.linspace(xr[0], xr[-1], 240); g = cue("conv1", "wind") - .2; U = mix(xr[0], xr[-1], float(ease((t - g) / 3.0))); f = fade(t, g, 1e3, .5) * e; k = xs <= max(U, xr[0] + 4); qn = lambda q: Pc(xr, np.percentile(V, q, axis=1))(xs)
         dn = 1 - .45 * fade(t, cue("conv2", "american") - .4)
         if f > .01:
             for q in (0, 3, 8, 15, 23, 32, 41): area(im, list(zip(xs[k], y(qn(100 - q)[k]))) + list(zip(xs[k][::-1], y(qn(q)[k])[::-1])), (70, 214, 232), .17 * f * dn)
-            glow(im, list(zip(xs[k], y(qn(50)[k]))), AQUA, 11, f * dn); d = fade(t, cue("conv2", "dry") - .3) * e; glow(im, list(zip(xs[k], y(qn(0)[k]))), GOLD, 9, d); text(im, xr[-1] - 20, y(V[-1].min()) + 34, "driest of the 51", "b", 56, GOLD, d, "r"); text(im, xs[14], y(5.72), "European model, 51 forecasts", "b", 60, AQUA, fade(t, g + .8) * e); o = fade(t, g + 3) * e; ring(im, xr[-1], y(np.median(V[-1])), 13, AQUA, o); text(im, X1 + 62, y(np.median(V[-1])) + 10, f"{np.median(V[-1]):.1f}″", "d", 100, AQUA, o)
+            glow(im, list(zip(xs[k], y(qn(50)[k]))), AQUA, 11, f * dn); d = fade(t, cue("conv2", "dry") - .3) * e; glow(im, list(zip(xs[k], y(qn(0)[k]))), GOLD, 9, d); text(im, xr[-1] - 20, y(V[-1].min()) + 34, "driest of the 51", "b", 56, GOLD, d, "r"); text(im, xs[14], y(5.72), "European model, 51 forecasts", "b", 60, AQUA, fade(t, cue("conv1", "european") - .3) * e); o = fade(t, cue("conv1", "middle") - .2) * e; ring(im, xr[-1], y(np.median(V[-1])), 13, AQUA, o); text(im, X1 + 62, y(np.median(V[-1])) + 10, f"{np.median(V[-1]):.1f}″", "d", 100, AQUA, o)
         w0 = cue("conv2", "american") - .2
         if t > w0:
             zf = npz("gfspast"); G_ = [(x(str(r)), y(q[i, j] / IN)) for r, q in zip(zf["runs"], zf["tp"])]; u = mix(G_[0][0], G_[-1][0], float(np.clip((t - w0 - .3) / max(b1("conv2") - .9 - w0, 1), 0, 1))); p = glow(im, G_, CORAL, 10, e, u); ring(im, *p, 16, CORAL, e); text(im, xs[14], y(6.75), "American model", "b", 60, CORAL, fade(t, w0) * e); en = fade(t, b1("conv2") - .9) * e; text(im, X1 + 62, y(zf["tp"][-1][i, j] / IN) - 100, f"{zf['tp'][-1][i, j] / IN:.1f}″", "d", 100, CORAL, en)
@@ -242,7 +243,7 @@ def conv(t):
     credit(im, "ECMWF ensemble, runs from Dec 21 to Dec 26, Pacific time", 1); return im
 def chance(v): s = [(0, (86, 112, 134)), (15, (78, 140, 190)), (40, (66, 206, 214)), (65, (252, 226, 104)), (100, (255, 118, 60))]; return np.stack([np.interp(v, [q[0] for q in s], [q[1][i] for q in s]) for i in range(3)], -1)
 STALL, MOVE = 21, 5
-def unc(t):
+def unc(t, side=None):
     a, p, q, z = S_("unc"), b0("unc2") - .3, b0("unc3") - .3, Z_("unc")
     if t < p:
         im = page(t, "unc"); e = 1 - float(ease((t - p + .3) / .3)); w = 880; head(im, t, a + .2, p - .3, "1. Does it stall?", "Two of the 51 forecasts, made at the same moment")
@@ -250,7 +251,7 @@ def unc(t):
             f = fade(t, a + .5, 1e3) * e; put(im, f"m{k}", x, 290, w, f); text(im, x + w * .485, 310, n, "d", 112, GOLD, fade(t, c0, 1e3) * e)
             for pl, nm in ((BIG, "Big Sur"), (LA, "Los Angeles")): X, Y = on(x, 290, w, *pl); v = val(f"m{k}", *pl); ring(im, X, Y, 14, IVORY, f); g = fade(t, c0 + .2, 1e3) * e; dx, dy = (40, -80) if nm == "Big Sur" else (96, 14); text(im, X - dx, Y + dy, f"{v:.0f}″", "d", 130, IVORY, g, "r"); text(im, X - dx, Y + dy + 142, nm, "b", 54, IVORY, g, "r")
         scale(im, 1090, 1318, 760, 0); credit(im, "ECMWF ensemble, run of 06 UTC, December 27. Tuesday 4 am to Friday 4 pm", e); return im
-    if t < q:
+    if t < q if side is None else side == 0:
         im = page(t, "unc"); e = 1 - float(ease((t - q + .3) / .3)); head(im, t, p, q - .3, "2. When does it peak?", "Rain adding up in Los Angeles, 51 forecasts"); E_ = npz("ens"); i, j = int(round((50 - LA[1]) * 4)), int(round((LA[0] + 128) * 4)); T = E_["steps"][1:16]; V = E_["tp"][:, 1:16, i, j] / IN; V = V - V[:, :1]; X0, X1, Y0, Y1, top = 260, 1960, 330, 1190, 7; x = lambda h: X0 + (X1 - X0) * (h - 54) / 84; y = lambda v: Y1 - (Y1 - Y0) * v / top; axes(im, X0, X1, Y0, Y1, (0, 2, 4, 6), top, fade(t, p + .2) * e); from scipy.interpolate import PchipInterpolator as Pc; hh = np.linspace(54, 138, 240); C = [Pc(T, v)(hh) for v in V]; hl = np.array([np.interp(.5, c / c[-1], hh) for c in C]); o = np.argsort(hl); U = X0 + (X1 - X0) * float(ease((t - p - .2) / 2.4))
         for h, n in ((62, "Tue"), (86, "Wed"), (110, "Thu"), (130, "Fri")): text(im, x(h + 4 if n != "Fri" else h), 1222, n, "b", 58, IVORY, fade(t, p + .2) * e, "m")
         for h in (74, 98, 122): L = np.zeros((H, W), np.uint8); cv2.line(L, (int(x(h) * Q), int(Y0 * Q)), (int(x(h) * Q), int(Y1 * Q)), 255, 1, cv2.LINE_AA); blend(im, L, IVORY, .22 * e * fade(t, p + .2))
@@ -322,24 +323,24 @@ def warn(t):
         for i, (n, k) in enumerate((("4  High", "Hig"), ("3  Moderate", "Mod"), ("2  Slight", "Sli"), ("1  Marginal", "Mar"))): y = 500 + i * 130; s = np.s_[int(y * Q):int((y + 90) * Q), int(96 * Q):int(186 * Q)]; u = f; im[s] = (im[s] * (1 - u) + np.array(K[k]) * u).astype(np.uint8); text(im, 226, y + 6, n, "b" if k == "Mod" else "s", 66, IVORY, f * (1 if k == "Mod" else .62))
         pin(im, c, *SF, "San Francisco", f, "l", 52); pin(im, c, *LA, "Los Angeles", f, "r", 52); credit(im, "NOAA Weather Prediction Center, issued early December 27"); return im
     d = js("alerts"); f = fade(t, q, 1e3)
-    for ev, col, w0 in (("High Wind Watch", (238, 180, 60), cue("warn3", "wind") - .3), ("Coastal Flood Watch", (70, 220, 200), cue("warn3", "coastal") - .2)): poly(im, c, [r for x in d["alerts"] if x["event"] == ev for s in x["zones"] for r in rings(d["zones"][s]["geo"])], col, .72 * fade(t, w0))
-    borders(im, c); side(im); rise(im, t, q + .1, 999, 90, 110, "In force now", "d", 150, GOLD); text(im, 96, 310, "Sunday, December 27, 8:15 am PT", "s", 52, IVORY, f)
-    for y, w0, col, n, s in ((470, cue("warn3", "wind") - .3, (238, 180, 60), "High wind watch", "Tuesday to Wednesday"), (740, cue("warn3", "coastal") - .2, (70, 220, 200), "Coastal flood watch", "Tuesday evening to Friday"), (1010, cue("warn3", "no") - .2, IVORY, "Flood watch", "not issued yet")): rise(im, t, w0, 999, 96, y, n, "d", 92, col); rise(im, t, w0 + .15, 999, 100, y + 122, s, "s", 56, IVORY, by=10)
-    pin(im, c, *SF, "San Francisco", f, "l", 52); credit(im, "National Weather Service"); return im
+    w1, w2, w3 = cue("warn3", "flood") - .3, cue("warn3", "wind") - .4, cue("warn3", "coastal") - .3; BL, OR_, TE = (84, 176, 255), (244, 180, 56), (70, 226, 200)
+    for ev, col, w0, w9 in (("Flood Watch", BL, w1, w2), ("High Wind Watch", OR_, w2, w3), ("Coastal Flood Watch", TE, w3, 1e3)): poly(im, c, [r for x in d["alerts"] if x["event"] == ev for s in x["zones"] for r in rings(d["zones"][s]["geo"])], col, .80 * fade(t, w0, w9, .5, .5))
+    borders(im, c); side(im); rise(im, t, q + .1, 999, 90, 110, "In force now", "d", 150, GOLD); text(im, 96, 310, "Sunday, December 27, 9:05 am PT", "s", 52, IVORY, f)
+    for y, w0, w9, col, n, s in ((470, w1, w2, BL, "Flood watch", "Tuesday to late Friday"), (740, w2, w3, OR_, "High wind watch", "Tuesday to Wednesday"), (1010, w3, 1e3, TE, "Coastal flood watch", "Tuesday evening to Friday")): k = 1 - .45 * float(ease((t - w9) / .5)); u = 24 * (1 - float(out((t - w0) / .8))); text(im, 96, y, n, "d", 92, col, fade(t, w0) * k, "l", 0, u); text(im, 100, y + 122, s, "s", 56, IVORY, fade(t, w0 + .15) * k, "l", 0, u)
+    pin(im, c, *SF, "San Francisco", f, "l", 52); credit(im, "National Weather Service, watches in California"); return im
 def side(im): w = int(1250 * Q); g = (1 - np.linspace(0, 1, w) ** 2.2)[None, :, None] * .62; im[:, :w] = (im[:, :w] * (1 - g) + np.array((6, 22, 44)) * g).astype(np.uint8)
 def end(t):
-    a, m, z = S_("end"), b0("end2") - .3, Z_("end"); c = path([(a - 1, -124.5, 36.8, 2100, 12, 0, 0), (m - 1.5, -125.5, 36.6, 2300, 12, 0, 0), (m + 3.0, -144, 32, 10500, 32, .5, 0), (z + 2, -146, 31, 12200, 34, .52, 0)], 1.0)(t); h = 100 + (t - a) * .8; globe(c, haze=.55); river(c, at3x(h)); threads(100, .8, z - a + 1, 8500, (-180, -100, 12, 55), 640.).draw(G, c, (t - a) * 60, THREAD, gain=.42, width=.0021, floor=16, full=62); im = G.end(bloom=.45, th=.7, vig=.25); borders(im, c); w = cue("end1", "latest") - .4
+    a, m, z = S_("end"), b0("end2") - .3, Z_("end"); c = path([(a - 1, -124.5, 36.8, 2100, 12, 0, 0), (m - 1.5, -125.5, 36.6, 2300, 12, 0, 0), (m + 3.0, -144, 32, 10500, 32, .5, 0), (z + 2, -146, 31, 12200, 34, .52, 0)], 1.0)(t); h = 100 + (t - a) * .8; globe(c, haze=.55); river(c, at3x(h)); threads(100, .8, z - a + 1, 8500, (-180, -100, 12, 55), 640.).draw(G, c, max(t - a, 0) * 60, THREAD, gain=.42, width=.0021, floor=16, full=62); im = G.end(bloom=.45, th=.7, vig=.25); borders(im, c); w = cue("end1", "latest") - .4
     veil(im, 1 - float(ease((t - m) / .8)), 0, 420); rise(im, t, cue("end1", "stalls") - .5, w, 90, 90, "Slower: more rain", "d", 132, GOLD); rise(im, t, cue("end1", "hurries") - .4, w, 90, 260, "Faster: less", "d", 132, AQUA); rise(im, t, w + .3, m, 90, 90, "weather.gov", "d", 215, IVORY); f = fade(t, m + 1.2); text(im, 90, 440, "Where will", "d", 230, IVORY, f); text(im, 90, 700, "it stop?", "d", 230, IVORY, f); credit(im, EC); u = float(ease((t - z + 1.6) / 1.4)); return (im * (1 - u)).astype(np.uint8) if u > 0 else im
 SCN = dict(hook=hook, sat=sat, when=when, low=low, rain=rain, conv=conv, unc=unc, hist=hist, warn=warn, end=end)
+@lru_cache(None)
 def cuts():
-    """where one picture gives way to the next: scenes, and pictures inside a scene"""
-    return [S_(s) for s in list(SCN)[1:]]
+    n = [x["scene"] for x in TM["scenes"]]; k = [(x["start"], SCN[a], SCN[x["scene"]]) for a, x in zip(n, TM["scenes"][1:])]; return k + [(b0("unc3") - .3, lambda t: unc(t, 0), lambda t: unc(t, 1))]
 def frame(t):
-    n = [s["scene"] for s in TM["scenes"] if s["start"] <= t + 1e-6][-1]; im = SCN[n](t)
-    for k in cuts():                                          # a short, soft dip through the sea's own blue between scenes
-        u = abs(t - k) / .22
-        if u < 1: g = float(1 - ease(u)); im = (im * (1 - g) + np.array((14, 44, 78)) * g).astype(np.uint8)
-    return im
+    for k, a, b in cuts():                                    # one picture melts into the next
+        u = (t - k) / .5 + .5
+        if 0 < u < 1: u = float(ease(u)); return np.clip(a(t).astype(np.float32) * (1 - u) + b(t).astype(np.float32) * u + .5, 0, 255).astype(np.uint8)
+    n = [s["scene"] for s in TM["scenes"] if s["start"] <= t + 1e-6][-1]; return SCN[n](t)
 if __name__ == "__main__":
     A = sys.argv
     if A[1] == "--stills":
