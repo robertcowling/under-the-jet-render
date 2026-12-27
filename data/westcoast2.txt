@@ -1,1 +1,1 @@
-test opening:4:7 satellite:38:41 rain:100:103 basin:142:145
+test opening:4:7 rain:100:102 strips:112:114 basin:142:144 chart:180:183 stall:216:218
