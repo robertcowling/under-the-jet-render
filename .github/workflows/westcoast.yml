@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl contourpy
       - run: gh release download drought-data -p westcoast.zip && mkdir wc && unzip -q westcoast.zip -d wc
       - run: python episodes/west-coast-ar-2026/film.py --part ${{ matrix.i }} 60 "$PWD/out"
       - uses: actions/upload-artifact@v4
