@@ -227,7 +227,7 @@ WX = [(-1, -122.6, 37.4, 2020, 6, 0, 36, .48, -.02), (23, -122.15, 37.25, 1910, 
 def onecam(t, a): return path([(a + k[0], *k[1:]) for k in WX], 1)(t)
 def rainone(t, every=None):
     """one large map; a line of light crosses and the next forecast lies in the same place"""
-    a, s1 = S_("rain"), b0("rain2") - .2; st = max(min((s1 - a - 1.4) / 5, 1.75), 1.2); T = [a + .5 + i * st for i in range(5)]; i = max([0] + [k for k in range(5) if t >= T[k]]); c = onecam(t, a); n, mk, k = rainmap(MODELS[i][0], "west"); u = float(ease((t - T[i]) / .9)); w = mix(.44, .99, u) if 0 < i and u < 1 else -9.; p = rainmap(MODELS[i - 1][0], "west") if i else None
+    a, s1 = S_("rain"), b0("rain2") - .2; st = max(min((s1 - a - 1.4) / 5, 1.75), 1.2); T = [a + .5 + i * st for i in range(5)]; i = max([0] + [k for k in range(5) if t >= T[k]]); c = onecam(t, a); n, mk, k = rainmap(MODELS[i][0], "west"); u = float(ease((t - T[i]) / .9)); w = mix(.31, .99, u) if 0 < i and u < 1 else -9.; p = rainmap(MODELS[i - 1][0], "west") if i else None
     if w > -1: earth(c, p[0], p[1], k, night=.35, haze=.55, wipe=w, name2=n, make2=mk)
     else: earth(c, n, mk, k, night=.35, haze=.55)
     outline(c, .8, 1.0); im = finish(bloom=.55, th=.80); scrim(im, left=1150, a=.55); head(im, t, a + .1, 999, "How much rain?", "Tuesday 4 am to Friday 4 pm, Pacific time"); text(im, 1010, 322, "San Francisco", "s", 46, IVORY, fade(t, a + .4), "r"); h = float(ease((t - s1) / .5))
