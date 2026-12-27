@@ -11,7 +11,7 @@ from utj.gl import *; from utj.wind import Air, ramp; from utj.type import *
 DATA = os.environ.get("UTJ_DATA", f"{ROOT}/cache/ar"); NEW = os.environ.get("UTJ_DATA", f"{ROOT}/cache/ar2")
 def fil(n): p = f"{NEW}/{n}"; return p if os.path.exists(p) else f"{DATA}/{n}"
 H = int(os.environ.get("UTJ_H", 1440)); W = H * 16 // 9; FPS = 60; Q = H / 1440
-TM = json.load(open(os.environ.get("UTJ_TIMING", next(p for p in (f"{HERE}/timing2.json", f"{ROOT}/cache/ar2/timing2.json", f"{HERE}/timing.json") if os.path.exists(p))), encoding="utf8"))
+TM = json.load(open(os.environ.get("UTJ_TIMING", next(p for p in (f"{HERE}/timing2.json", f"{HERE}/timing.json") if os.path.exists(p))), encoding="utf8"))
 DUR = TM["duration"]; BT = {b["id"]: b for b in TM["beats"]}; SC = {s["scene"]: s for s in TM["scenes"]}
 G = GL(W, H, float(os.environ.get("UTJ_SS", 1.0))); _end = G.end
 def finish(bloom=.9, th=.48, vig=.18, sat=1.12, **k): G.fb.scissor = None; G.fb.use(); return _end(bloom=bloom, th=th, vig=vig, sat=sat, **k)
@@ -31,7 +31,13 @@ def path(keys, sm=.9):
     return f
 # ── words on the picture ──
 _text = text
-def text(im, x, y, txt, k="s", s=48, col=IVORY, a=1.0, an="l", track=0, dy=0.0, shadow=1.45): _text(im, x, y, txt, k, s, col, a, an, track, dy, shadow)
+BOX = []
+def clash():
+    """words printed over other words in the last picture"""
+    L = [(b, c) for i, b in enumerate(BOX) for c in BOX[i + 1:] if min(b[2], c[2]) - max(b[0], c[0]) > 6 and min(b[3], c[3]) - max(b[1], c[1]) > 6]; off = [b for b in BOX if b[0] < 24 or b[2] > 2536 or b[3] > 1424]; return [f"CLASH {b[4]!r} / {c[4]!r}" for b, c in L] + [f"EDGE {b[4]!r}" for b in off]
+def text(im, x, y, txt, k="s", s=48, col=IVORY, a=1.0, an="l", track=0, dy=0.0, shadow=1.45):
+    if a > .25 and txt: w = width(txt, k, max(int(round(s * Q)), 6), track * Q) / Q; x0 = x - (w if an == "r" else w / 2 if an == "m" else 0); BOX.append((x0, y + dy + s * .28, x0 + w, y + dy + s * 1.0, txt))
+    _text(im, x, y, txt, k, s, col, a, an, track, dy, shadow)
 def rise(im, t, t0, t1, x, y, txt, k="d", s=120, col=IVORY, an="l", by=24): text(im, x, y, txt, k, s, col, fade(t, t0, t1, .5, .3), an, 0, by * (1 - float(out((t - t0) / .8))))
 def credit(im, txt, a=1.0): text(im, 72, 1372, txt, "s", 26, IVORY, .85 * a, shadow=1.6)
 def head(im, t, a, z, big, small=None, x=72, s=132):
@@ -358,7 +364,7 @@ def WC(t): a, z = S_("warn"), Z_("warn"); return path([(a - 1, -122.5, 37.4, 202
 def warn1(t):
     a = S_("warn"); c = WC(t); h0 = pt("2026-12-30T10:00"); base(c, "west", .45, .95, night=1.0); outline(c, .8); P, g = shore(); A, B, y, n = edge(); C = np.array([lin(ARC[max(v, 1) - 1]) for v in g])[n]; k = 42.2 - 10 * float(ease((t - a - .3) / 1.8)); f = np.clip((y - k) / .4, 0, 1)
     if f.max() > 0:
-        for w, q in ((.0110, .95), (.0300, .22), (.0800, .05)): D = np.c_[C, q * f]; G.strips(c, A, B, D, D, np.full(len(A), w), np.full(len(A), w))
+        for w, q in ((.0210, 1.0), (.0520, .30), (.1200, .08)): D = np.c_[C, q * f]; G.strips(c, A, B, D, D, np.full(len(A), w), np.full(len(A), w))
     threads(c, silk(h0, .35, b1("warn1") - a + 3, 5000, (-150, -110, 26, 48), 220.), t - a, .34, .0021); im = finish(bloom=.8, th=.6); scrim(im, left=1250, a=.45); f = fade(t, a + .3); rise(im, t, a + .15, 1e3, 90, 80, "How strong?", "d", 170, GOLD); text(im, 98, 306, "Atmospheric river scale, our estimate", "s", 56, IVORY, f); hi = sorted(set(int(v) for v in np.unique(g) if (g == v).mean() > .03)); rows(im, t, [((str(i + 1), n), ARC[i], f * (1 if i + 1 in hi else .6), i + 1 in hi) for i, n in enumerate(("Weak", "Moderate", "Strong", "Extreme", "Exceptional"))]); pin(im, c, *SF, "San Francisco", f, "r", 54); pin(im, c, *LA, "Los Angeles", f, "r", 54); credit(im, f"Our estimate from ECMWF, run of {RZ}. Models differ by about one step. Scale: Ralph 2019"); return im
 def rings(g): return [np.array(r, float) for P in (g["coordinates"] if g["type"] == "MultiPolygon" else [g["coordinates"]] if g["type"] == "Polygon" else [x for q in g["geometries"] for x in (q["coordinates"] if q["type"] == "MultiPolygon" else [q["coordinates"]])]) for r in P[:1]]
 EK = {"Mar": (66, 150, 120), "Sli": (250, 220, 80), "Mod": (240, 60, 60), "Hig": (236, 70, 210)}
@@ -411,10 +417,10 @@ def end(t):
 def cover(k):
     """the first picture anybody sees: California huge and lit, the river pouring in, a few huge words"""
     h = pt("2026-12-29T18:00")
-    if k == "a": c, box = Cam(-124.6, 35.6, 2350, 30, 13, 36, (.22, .02)), (-160, -108, 20, 50)
+    if k == "a": c, box = Cam(-123.4, 36.3, 1950, 26, 12, 36, (.50, .0)), (-160, -108, 20, 50)
     else: c, box = Cam(-135, 34.5, 5000, 26, -4, 38, (.16, -.30)), (-180, -106, 15, 56)
     base(c, near=1.0 if k == "a" else float(ease((np.log(6400) - np.log(c.dist)) / .9)), g=.42, night=1.9, haze=1.1); outline(c, 1.0, 1.0); mist(c, h, .45); threads(c, silk(h, .05, 4, 24000, box, 360., 230, 110), 3.5, .34 if k == "a" else .46, .0028); im = finish(bloom=1.0, th=.46, vig=.2, sat=1.2)
-    for j, (w, z, col) in enumerate((("River", 400, IVORY), ("in the sky", 262, IVORY)) if k == "a" else (("Heading for", 230, IVORY), ("California", 330, GOLD))): text(im, 84, (90, 510)[j] if k == "a" else (30, 270)[j], w, "d", z, col, 1, shadow=2.2)
+    for j, (w, z, col) in enumerate((("River", 400, IVORY), ("in the sky", 236, IVORY)) if k == "a" else (("Heading for", 230, IVORY), ("California", 330, GOLD))): text(im, 84, (90, 510)[j] if k == "a" else (30, 270)[j], w, "d", z, col, 1, shadow=2.2)
     return im
 SCN = dict(hook=hook, sat=sat, when=when, low=low, rain=rain, basin=lambda t: basins(t, S_("basin")), conv=conv, unc=unc, hist=hist, warn=warn, end=end)
 def frame(t):
@@ -432,7 +438,7 @@ if __name__ == "__main__":
     if A[1] == "--stills":
         os.makedirs(A[2], exist_ok=True)
         for q in A[3:]:                                          # a time, or beat+seconds, or beat*share
-            t = float(q) if q[0].isdigit() else b0(q.split("+")[0]) + float(q.split("+")[1]) if "+" in q else mix(b0(q.split("*")[0]), b1(q.split("*")[0]), float(q.split("*")[1])); s = time.time(); im = frame(t); cv2.imwrite(f"{A[2]}/{q.replace('*', '_').replace('+', '_')}.jpg", im[..., ::-1], [1, 92]); print(q, round(t, 2), round(time.time() - s, 1), "s", flush=True)
+            t = float(q) if q[0].isdigit() else b0(q.split("+")[0]) + float(q.split("+")[1]) if "+" in q else mix(b0(q.split("*")[0]), b1(q.split("*")[0]), float(q.split("*")[1])); s = time.time(); BOX.clear(); im = frame(t); [print("  ", q, w, flush=True) for w in clash()]; cv2.imwrite(f"{A[2]}/{q.replace('*', '_').replace('+', '_')}.jpg", im[..., ::-1], [1, 92]); print(q, round(t, 2), round(time.time() - s, 1), "s", flush=True)
     elif A[1] == "--clip": write(A[4], int(float(A[2]) * FPS), int(float(A[3]) * FPS))
     elif A[1] == "--part": i, n = int(A[2]), int(A[3]); N = int(round(DUR * FPS)); os.makedirs(A[4], exist_ok=True); write(f"{A[4]}/part_{i:03d}.mp4", N * i // n, N * (i + 1) // n)
     elif A[1] == "--eval":

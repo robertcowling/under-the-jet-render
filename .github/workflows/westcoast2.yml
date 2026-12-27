@@ -1,5 +1,5 @@
 # Draws the second West Coast film on the free runners. Open data only.
-# data/westcoast2.txt: "test NAME:FROM:TO ..." draws those seconds; "film PARTS" draws it all; "parts PARTS i i i" draws those pieces again.
+# data/westcoast2.txt: "test NAME:FROM:TO ..." draws those seconds; a name:time,time, draws single pictures; "film PARTS" draws it all; "parts PARTS i i i" draws those pieces again.
 name: westcoast2
 on: {push: {branches: [main], paths: [data/westcoast2.txt]}}
 permissions: {contents: read}
@@ -34,7 +34,7 @@ jobs:
       - if: needs.plan.outputs.n == '0'
         run: |
           IFS=: read n a b <<< "${{ matrix.i }}"; mkdir -p out; date +%s
-          python $F --stills out $a $b; date +%s
-          python $F --clip $a $b out/$n.mp4 | while read k; do echo "$k $(date +%s)"; done
+          python $F --stills out ${a//,/ } $b; date +%s
+          [ -z "$b" ] || python $F --clip $a $b out/$n.mp4 | while read k; do echo "$k $(date +%s)"; done
       - uses: actions/upload-artifact@v4
         with: {name: "wc2-${{ needs.plan.outputs.n == '0' && format('t{0}', strategy.job-index) || matrix.i }}", path: out, retention-days: 3}
