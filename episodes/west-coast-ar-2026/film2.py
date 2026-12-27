@@ -223,7 +223,7 @@ def melt(t, L, d=.5):
     i = max([0] + [k for k in range(len(L)) if t >= L[k][0]]); u = float(ease((t - L[i][0]) / d)) if i else 1.0; b = L[i][1]()
     return b if u >= 1 else np.clip(L[i - 1][1]().astype(np.float32) * (1 - u) + b * u + .5, 0, 255).astype(np.uint8)
 def lit(c, tex, ol=.8, ca=1.0, bloom=.55, th=.8, night=.9, expo=1.0): n, mk, k = tex; earth(c, n, mk, k, night=night, haze=.6, world=.9, expo=expo); outline(c, ol, ca); return finish(bloom=bloom, th=th)
-WX = [(-1, -122.6, 37.4, 2020, 6, 0, 36, .48, -.02), (14, -122.3, 37.3, 1960, 8, 0, 36, .48, -.02)]
+WX = [(-1, -122.6, 37.4, 2020, 6, 0, 36, .48, -.02), (23, -122.15, 37.25, 1910, 8, 0, 36, .48, -.02)]
 def onecam(t, a): return path([(a + k[0], *k[1:]) for k in WX], 1)(t)
 def rainone(t, every=None):
     """one large map; a line of light crosses and the next forecast lies in the same place"""
@@ -259,7 +259,7 @@ BSN = ["Sacramento", "San Joaquin", "Russian", "Salinas", "Santa Ana"]
 def bnum(k): r = js("basins_rain")[k]; v = [r[m] for m in ("Europe", "US", "UK", "Canada", "Official")]; return float(np.median(v)), min(v), max(v)
 def bandof(v): return BAND[int(np.searchsorted(TH, v, "right"))]
 def basins(t, a):
-    B = js("basins"); c = path([(a - 1, -122.2, 37.3, 2020, 6, 0, 36, -.06, -.05), (a + 14, -121.9, 37.2, 1930, 8, 0, 36, -.06, -.05)], 1)(t); sj, sa = cue("basin1", "joaquin", .3) - .3, max(cue("basin1", "ana", .7) - .3, 0); mid = lambda u: mix(sj + 2.6, max(sa - 1.6, sj + 3), u); on = [fade(t, w, 1e9, .6) for w in (mid(0), sj, mid(.5), mid(1), sa)]; im = None
+    B = js("basins"); c = path([(a - 1, -122.2, 37.3, 2020, 6, 0, 36, -.06, -.05), (Z_("basin") + 1, -121.85, 37.2, 1910, 8, 0, 36, -.06, -.05)], 1)(t); sj, sa = cue("basin1", "joaquin", .3) - .3, max(cue("basin1", "ana", .7) - .3, 0); mid = lambda u: mix(sj + 2.6, max(sa - 1.6, sj + 3), u); on = [fade(t, w, 1e9, .6) for w in (mid(0), sj, mid(.5), mid(1), sa)]; im = None
     n, mk, k = paint("basins", "west", [([np.array(B[b]["ring"])], bandof(bnum(b)[0])) for b in BSN], .42, .60, .92); base_ = ("west.420.6", lambda: ground("west", .42, .60), "west"); earth(c, *base_, night=.9, haze=.6, wipe=mix(1.02, -.02, float(ease((t - a - .4) / 1.8))) if t < a + 2.2 else -9, name2=n, make2=mk) if t < a + 2.2 else earth(c, n, mk, k, night=.9, haze=.6); outline(c, .75, .35)
     for b, f in zip(BSN, on): r = np.array(B[b]["ring"]); A_, B_ = xyz(r[:-1, 0], r[:-1, 1], .8), xyz(r[1:, 0], r[1:, 1], .8); [G.strips(c, A_, B_, C, C, np.full(len(A_), w), np.full(len(A_), w)) for C, w in ((np.tile(np.r_[lin((210, 246, 255)), 1.0 * f], (len(A_), 1)), .0040), (np.tile(np.r_[lin((90, 200, 255)), .28 * f], (len(A_), 1)), .0170))]
     im = finish(bloom=.75, th=.62); scrim(im, top=330, a=.5); head(im, t, a + .1, 1e3, "Averaged by river basin", "Tuesday 4 am to Friday 4 pm")
@@ -388,7 +388,7 @@ def lift(): m = np.array([np.percentile(cv2.imread(x, 0)[::12, ::12], 60) for x 
 RG["goes"] = ((-178, 12, -106, 60), 0, 0); GOT = [None]
 def sat(t):
     """real pictures, one every ten minutes, never merged"""
-    a, z = S_("sat"), Z_("sat"); f, T = frames(); i = int(np.clip(30 + (t - a) / (z - a) * 92, 0, len(f) - 1)); w = cue("sat1", "next", .72) - .3; c = path([(a - 1, -136, 43.5, 4300, 26, 6, 38, .20, .02), (w, -138, 43.0, 3900, 30, 2, 38, .16, .02), (z + 1, -146, 40, 4400, 30, -6, 38, .10, .02)], 1.2)(t)
+    a, z = S_("sat"), Z_("sat"); f, T = frames(); i = int(np.clip(14 + np.floor((t - a) * 10 + 1e-6), 0, len(f) - 1)); w = cue("sat1", "next", .72) - .3; c = path([(a - 1, -136, 43.5, 4300, 26, 6, 38, .20, .02), (w, -138, 43.0, 3900, 30, 2, 38, .16, .02), (z + 1, -146, 40, 4400, 30, -6, 38, .10, .02)], 1.2)(t)
     if GOT[0] != i: G.texture("goes", cv2.imread(f[i])[..., ::-1].copy()); GOT[0] = i
     G.T["sat"] = G.T["goes"]; G.fb.scissor = None; G.earth(c, bb=RG["goes"][0], relief=0, sunk=0, haze=1.0, world=1.0, night=1.2, steps=2, gain=float(lift()[i])); outline(c, 1.15); im = finish(bloom=.45, th=.82, vig=.2); scrim(im, bottom=620, a=.8); scrim(im, top=380, a=.5)
     d = T[i] - np.timedelta64(480, "m"); s = str(d); q = int(s[11:13]); head(im, t, a + .2, 1e3, "The real Pacific", "A real picture every ten minutes"); text(im, 2488, 78, f"Dec {int(s[8:10])}, {(q - 1) % 12 + 1} {'pm' if q > 11 else 'am'}", "d", 96, IVORY, fade(t, a + .3), "r"); h = float((T[i] - np.datetime64("2026-12-26T12:00")) / np.timedelta64(1, "h")); lo, la = np.interp(h, [0, 6, 12, 18], [-133, -132.5, -131.5, -131.5]), np.interp(h, [0, 6, 12, 18], [47.5, 49.5, 52, 53.5]); g = fade(t, cue("sat1", "swirl", .3) - .3, w, .5); th = np.linspace(0, 2 * np.pi, 90); r = mix(6.2, 4.6, float(out((t - cue("sat1", "swirl", .3) + .3) / .9))); xy, ok = c.project(xyz(lo + r / np.cos(np.radians(la)) * np.cos(th), la + r * np.sin(th)), 2560, 1440); glows(im, [(xy, GOLD, 7, g)]) if ok.all() and g > .01 else None
