@@ -1,4 +1,4 @@
-"""Type on a finished picture: Gloock for titles and numbers, Inter for labels. Sizes are for a 1440-high frame and scale with it."""
+"""Warm Sector's type on a finished picture: Gloock for titles and numbers, Inter for labels. Sizes are for a 1440-high frame and scale with it."""
 import os, functools, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont
 A = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "fonts"); IVORY, SAND, GOLD, ICE, ROSE = (250, 244, 232), (214, 206, 192), (255, 200, 98), (150, 214, 255), (255, 110, 96)
