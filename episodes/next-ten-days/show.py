@@ -158,14 +158,14 @@ def lh(im, v, h, tr, L, a=1.0, tile=None):
     x0, w = tile or (0, 2560); T, R = tr; a *= float(np.clip((h - T[0]) / 2 + 1, 0, 1) * np.clip((T[-1] - h) / 2 + 1, 0, 1)); x, y, p = (np.interp(h, T, R[:, k]) for k in range(3)); q = v.px(x, y, 1440, w); e = np.clip(min(q[0] - 70, w - 70 - q[0], q[1] - (345 if tile else 250), 1290 - q[1]) / 60, 0, 1); a *= float(e)
     if a > .01: text(im, x0 + q[0], q[1] - 70, L, "d", 132, HOT if L == "L" else WARM, a, "m", shadow=4); text(im, x0 + q[0], q[1] + 66, f"{p:.0f}", "b", 42, IVORY, a, "m", shadow=3)
 # ═════════════ scenes ═════════════
-def flow(t, cam, keys, name, marks=(), wind=.9, title=None, sub=None, temp=False, dim=1.0, clock=True, note=None, rain=1.0, hr_marks=True, bottom=0):
+def flow(t, cam, keys, name, marks=(), wind=.9, title=None, sub=None, temp=False, dim=1.0, clock=True, note=None, rain=1.0, until=1e9, bottom=0):
     """the moving map, main forecast. cam: path(); keys: [(film second, forecast time)...]; marks: [(L or H, area W S E N, hour it is there, from second, to second) or ("P", town, None, from, to) for a live pressure reading]"""
     f = clockwork(keys); h = at(f, keys, t); v = cam(t); a = keys[0][0]; r, s = wet("hr_p", "hr_s", "hr_st", h); F = [(r, HRB, RL, rain), (s, HRB, SL, rain)]
     if temp: F = [(cubic(Z["hr_t"], Z["hr_st"], h), HRT, KIND["temp"]["lut"], .80)] + F
     G.map(v, fields=F, iso=(slp("hr_m", Z["hr_st"], h), HRB, 4, .90, 2.8, ISO), land=LAND, sea=SEA, dim=dim, on=(1, 0, 0) if temp else 0); coast(v); silk(name, lambda: Silk(Z["hr_u"] * .01, Z["hr_v"] * .01, HRB, Z["hr_st"], lambda x: at(f, keys, a + x), keys[-1][0] - a)).draw(v, t - a, wind); im = end(); scrim(im, top=300, bottom=bottom, a=.5)
     for L, area, hour, p, q in marks: press(im, v, slp("hr_m", Z["hr_st"], h), HRB, area, fade(t, p, q)) if L == "P" else lh(im, v, h, centres("hr_m", "hr_st", HRB, 1 if L == "L" else -1, area, hr(hour)), L, fade(t, p, q))
-    if clock: d = when(h + .01); text(im, 80, 60, f"{d[3]:02d}:00 GMT", "s", 44, SAND); text(im, 72, 108, f"{d[0]} {d[1]} {d[2]}", "d", 110)
-    if title: head(im, t, a + .1, 1e9, title, sub)
+    if clock: d = when(h + .01); text(im, 80, 60, f"{d[3]:02d}:00 GMT", "s", 44, SAND, clock); text(im, 72, 108, f"{d[0]} {d[1]} {d[2]}", "d", 110, a=clock)      # clock: 0 to 1
+    if title: head(im, t, a + .1, until, title, sub)
     if temp: key(im, "temp", fade(t, a + .4))
     credit(im, note or "Lines join equal air pressure. Blue is rain, white is snow. " + MADE); return im
 def cities(im, v, L, val, t, a, z=1e9, gap=.09, size=78, col=IVORY, tile=None, shift={}):
@@ -212,7 +212,7 @@ def rope(t, town, a, keys, mark, on=(), title=None, yr=(-5, 14), ticks=(-4, 0, 4
 def tiles(t, a, town, when_, on, title, sub, cam=(-3.0, 54.6, 1300), note=None):
     """the same moment, in each of the last forecasts, oldest first. on: {index: second it stands out}"""
     N = len(J["hist"]); w = 2560 / N; v = View(cam[0], cam[1] - .035 * (t - a), cam[2] * np.exp(-.011 * (t - a)))      # always gliding
-    G.clear((.004, .012, .035)); A = [a + .15 + i * .16 for i in range(N)]; hot = max([E(t, s, s + .5) for s in on.values()] or [0]); lit = [E(t, A[i], A[i] + .5) * mix(1, 1.0 if i in on and t > on[i] - .2 else .42, hot) for i in range(N)]
+    G.clear((.004, .012, .035)); A = [a + .15 + i * .16 for i in range(N)]; hot = max([E(t, s, s + .5) for s in on.values()] or [0]); lit = [E(t, A[i], A[i] + .5) * mix(1, mix(.42, 1, E(t, on[i], on[i] + .5)) if i in on else .42, hot) for i in range(N)]
     for i in range(N): G.tile(i * w + 4, 330, w - 8, 720); G.map(v, fields=[(cv2.GaussianBlur(Z["hist_t"][i].astype(np.float32) * .1, (0, 0), .8), FLD, KIND["temp"]["lut"], .92)], iso=(cv2.GaussianBlur(Z["hist_m"][i].astype(np.float32) * .1 + 1000, (0, 0), .9), ENS, 4, .55, 2.0, ISO), land=LAND, sea=SEA, on=1, lit=max(lit[i], .02)); G.coast(v, "all", CA, CB, (.9 * lit[i], .96 * lit[i], lit[i], .85), 2.0)
     G.tile(); im = end(); head(im, t, a, 1e9, title, sub, 118); la, lo = CITY[town]
     for i, (iso, T) in enumerate(J["hist"]): x = i * w + w / 2; q = lit[i]; d = np.datetime64(iso); s = str(d); e = T[town]; c = WARM if e >= 4 else COLD; text(im, x, 1064, deg(e), "d", 170 if i in on else 130, c, q, "m"); text(im, x, 1064 + 226, f"{int(s[8:10])} {MON[int(s[5:7]) - 1][:3]}, {'midday' if s[11:13] == '12' else 'midnight'}", "s", 40, IVORY, q, "m")
@@ -243,12 +243,16 @@ def ending(t, cam, keys, name, words, a, note=None):
     """a calm map for the last seconds: words only in the top third, so two films can sit below"""
     im = flow(t, cam, keys, name, clock=False, wind=1.1, rain=.55, note=note); f = E(t, DUR - .9, DUR - .05); [rise(im, t, a + i * .5, 1e9, 72, 60 + i * 150, s, "d", 136, c) for i, (s, c) in enumerate(words)]; return (im * (1 - f)).astype(np.uint8) if f > 0 else im
 # ═════════════ making pictures ═════════════
+SPAN = [-1e9, 1e9]
+def br(t):
+    """the time to choose a scene's half by: while two halves dissolve, each keeps to its own. Write `if br(t) < k`, never `if t < k`"""
+    return min(max(t, SPAN[0]), SPAN[1])
 def run(CUT, argv=None):
     """CUT: [(second, scene, seconds of crossfade)]
     --stills OUT t t ... (a second, beat+1.5, or beat*0.5) | --sheet OUT (every beat, one late in each) | --part i n OUT | --clip a b FILE | --motion a b"""
     def frame(f):
-        t = f / FPS; i = max(k for k, c in enumerate(CUT) if t >= c[0] - c[2] / 2 or k == 0); a, fn, d = CUT[i]; im = fn(t)
-        if d and t < a + d / 2 and i: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, CUT[i - 1][1](t), 1 - u, 0)
+        t = f / FPS; i = max(k for k, c in enumerate(CUT) if t >= c[0] - c[2] / 2 or k == 0); a, fn, d = CUT[i]; go = lambda j: (SPAN.__setitem__(slice(None), [CUT[j][0], CUT[j + 1][0] - 1e-6 if j + 1 < len(CUT) else 1e9]), CUT[j][1](t))[1]; im = go(i)
+        if d and t < a + d / 2 and i: u = float(ease((t - a + d / 2) / d)); im = cv2.addWeighted(im, u, go(i - 1), 1 - u, 0)
         return im
     def write(file, a, b):
         import imageio_ffmpeg; p = subprocess.Popen([imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-vf", "scale=out_color_matrix=bt709", "-g", "60", "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", file], stdin=subprocess.PIPE); s = time.time()
@@ -267,4 +271,4 @@ def run(CUT, argv=None):
     elif A[1] == "--motion":
         p, D = None, []
         for k in range(int(sec(A[2]) * FPS), int(sec(A[3]) * FPS)): im = frame(k).astype(np.int16); D += [] if p is None else [(np.abs(im - p).mean(), k / FPS)]; p = im
-        d = np.array([x[0] for x in D]); m = np.array([np.median(d[max(0, i - 20):i + 21]) for i in range(len(d))]); r = d / np.maximum(m, .15); print("median change", round(float(np.median(d)), 2), "frozen frames", int((d < .002).sum()), "jumps", [(round(D[i][1], 2), round(float(d[i]), 1), round(float(r[i]), 1)) for i in np.argsort(-r)[:8] if r[i] > 2.2 and min(abs(D[i][1] - c[0]) for c in CUT) > .4])
+        d = np.array([x[0] for x in D]); m = np.array([np.median(d[max(0, i - 20):i + 21]) for i in range(len(d))]); r = d / np.maximum(m, .15); print("median change", round(float(np.median(d)), 2), "frozen frames", int((d < .002).sum()), "jumps", [(round(D[i][1], 2), round(float(d[i]), 1), round(float(r[i]), 1)) for i in np.argsort(-r)[:8] if r[i] > 2.2])
