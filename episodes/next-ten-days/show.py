@@ -155,7 +155,7 @@ def press(im, v, m, box, town, a, tile=None, size=84, sub=None):
     """the air pressure over one town, read off the map as it moves"""
     la, lo = CITY[town]; y, x = (box[3] - la) / (box[3] - box[1]) * (m.shape[0] - 1), (lo - box[0]) / (box[2] - box[0]) * (m.shape[1] - 1); p = float(cv2.remap(m.astype(np.float32), np.float32([[x]]), np.float32([[y]]), cv2.INTER_LINEAR)[0, 0]); tag(im, v, lo, la, f"{p:.0f} hPa", sub or f"air pressure, {town}", a, WARM, size, "l", 42, tile=tile)
 def lh(im, v, h, tr, L, a=1.0, tile=None):
-    x0, w = tile or (0, 2560); T, R = tr; a *= float(np.clip((h - T[0]) / 2 + 1, 0, 1) * np.clip((T[-1] - h) / 2 + 1, 0, 1)); x, y, p = (np.interp(h, T, R[:, k]) for k in range(3)); q = v.px(x, y, 1440, w); e = np.clip(min(q[0] - 70, w - 70 - q[0], q[1] - 250, 1290 - q[1]) / 60, 0, 1); a *= float(e)
+    x0, w = tile or (0, 2560); T, R = tr; a *= float(np.clip((h - T[0]) / 2 + 1, 0, 1) * np.clip((T[-1] - h) / 2 + 1, 0, 1)); x, y, p = (np.interp(h, T, R[:, k]) for k in range(3)); q = v.px(x, y, 1440, w); e = np.clip(min(q[0] - 70, w - 70 - q[0], q[1] - (345 if tile else 250), 1290 - q[1]) / 60, 0, 1); a *= float(e)
     if a > .01: text(im, x0 + q[0], q[1] - 70, L, "d", 132, HOT if L == "L" else WARM, a, "m", shadow=4); text(im, x0 + q[0], q[1] + 66, f"{p:.0f}", "b", 42, IVORY, a, "m", shadow=3)
 # ═════════════ scenes ═════════════
 def flow(t, cam, keys, name, marks=(), wind=.9, title=None, sub=None, temp=False, dim=1.0, clock=True, note=None, rain=1.0, hr_marks=True, bottom=0):
@@ -211,12 +211,13 @@ def rope(t, town, a, keys, mark, on=(), title=None, yr=(-5, 14), ticks=(-4, 0, 4
     title and head(im, t, a + .1, 1e9, title, None, 118); credit(im, note or f"Each strand is one of the 51, coloured by its {when(hm)[0]}. " + MADE); return im
 def tiles(t, a, town, when_, on, title, sub, cam=(-3.0, 54.6, 1300), note=None):
     """the same moment, in each of the last forecasts, oldest first. on: {index: second it stands out}"""
-    N = len(J["hist"]); w = 2560 / N; v = View(*cam); G.clear((.004, .012, .035)); A = [a + .15 + i * .16 for i in range(N)]; hot = max([E(t, s, s + .5) for s in on.values()] or [0]); lit = [E(t, A[i], A[i] + .5) * mix(1, 1.0 if i in on and t > on[i] - .2 else .42, hot) for i in range(N)]
-    for i in range(N): G.tile(i * w + 4, 330, w - 8, 720); G.map(View(cam[0], cam[1], cam[2] * 1.0), fields=[(cv2.GaussianBlur(Z["hist_t"][i].astype(np.float32) * .1, (0, 0), .8), FLD, KIND["temp"]["lut"], .92)], iso=(cv2.GaussianBlur(Z["hist_m"][i].astype(np.float32) * .1 + 1000, (0, 0), .9), ENS, 4, .55, 2.0, ISO), land=LAND, sea=SEA, on=1, lit=max(lit[i], .02)); G.coast(View(*cam), "all", CA, CB, (.9 * lit[i], .96 * lit[i], lit[i], .85), 2.0)
+    N = len(J["hist"]); w = 2560 / N; v = View(cam[0], cam[1] - .035 * (t - a), cam[2] * np.exp(-.011 * (t - a)))      # always gliding
+    G.clear((.004, .012, .035)); A = [a + .15 + i * .16 for i in range(N)]; hot = max([E(t, s, s + .5) for s in on.values()] or [0]); lit = [E(t, A[i], A[i] + .5) * mix(1, 1.0 if i in on and t > on[i] - .2 else .42, hot) for i in range(N)]
+    for i in range(N): G.tile(i * w + 4, 330, w - 8, 720); G.map(v, fields=[(cv2.GaussianBlur(Z["hist_t"][i].astype(np.float32) * .1, (0, 0), .8), FLD, KIND["temp"]["lut"], .92)], iso=(cv2.GaussianBlur(Z["hist_m"][i].astype(np.float32) * .1 + 1000, (0, 0), .9), ENS, 4, .55, 2.0, ISO), land=LAND, sea=SEA, on=1, lit=max(lit[i], .02)); G.coast(v, "all", CA, CB, (.9 * lit[i], .96 * lit[i], lit[i], .85), 2.0)
     G.tile(); im = end(); head(im, t, a, 1e9, title, sub, 118); la, lo = CITY[town]
     for i, (iso, T) in enumerate(J["hist"]): x = i * w + w / 2; q = lit[i]; d = np.datetime64(iso); s = str(d); e = T[town]; c = WARM if e >= 4 else COLD; text(im, x, 1064, deg(e), "d", 170 if i in on else 130, c, q, "m"); text(im, x, 1064 + 226, f"{int(s[8:10])} {MON[int(s[5:7]) - 1][:3]}, {'midday' if s[11:13] == '12' else 'midnight'}", "s", 40, IVORY, q, "m")
     credit(im, note or "The main ECMWF forecast, every twelve hours, all for the same moment. ECMWF open data"); return im
-def roads(t, a, L, keys, view=(-7.5, 55.3, 3000), marks={}, town=None, note=None):
+def roads(t, a, L, keys, view=(-7.5, 57.6, 3000), marks={}, town=None, note=None):
     """L: [(group or member, words, colour, second it lights up, second it dims)]. Two ways it can go: pressure, wind and rain, each in its own half"""
     f = clockwork(keys); h = at(f, keys, t); G.clear((.004, .012, .035)); X = halves(len(L)); v = View(view[0], view[1], view[2] - 6 * (t - a)); lit = []
     for (x, w), (n, s, c, on, off) in zip(X, L):
