@@ -73,6 +73,9 @@ def gauge(im, h, a, x=72, y=300, size=250):
     """the average wind round the ring, with its day"""
     if a < .01: return
     v = speed(h); n = f"{'−' if round(v) < 0 else ''}{abs(round(v))}"; w = width("−000", "d", int(size * Q)) / Q; text(im, x + w, y, n, "d", size, COR if v < 0 else IVORY, a, "r"); text(im, x + w + 30, y + size * .62, "mph", "b", 64, IVORY, a); text(im, x + 6, y + size * 1.2, "average wind around the Arctic", "s", 46, IVORY, a)
+def dated(im, x, y, d, k, s, col, a=1.0):
+    """a running date: the month stands still while the day counts"""
+    n, m = d.split(" "); w = width("28", k, int(s * Q)) / Q; text(im, x + w, y, n, k, s, col, a, "r"); text(im, x + w + s * .24, y, m, k, s, col, a)
 # ═════════════ scenes ═════════════
 def hook(t):
     a, q, z = 0, b0("hook2"), Z_("hook"); d1 = cue("hook1", "six", .5) - .2; w = cue("hook1", "warmest", .72) - .5
@@ -80,8 +83,8 @@ def hook(t):
     c = top([(-3, 0, 76, 33000, 0, 0, .34, .0), (d1, 0, 76, 29500, 0, 0, .34, .0), (w + .6, -3, 55.5, 9600, 8, 4, .36, .0), (q - .5, -2, 55, 8800, 8, 4, .36, .0), (q + 2.0, 0, 77, 32000, 0, 0, .34, .0), (z + 1, 0, 77, 31000, 0, 0, .34, 0)])(t)
     globe(c, night=1.6 + g); bands(c, at(D["hu"], HT, h), UB, UC, .42 * (1 - g)); coast(c, 1, uk=.35 + .65 * g); s = silk("hook", lambda: Polar(D["hu"], D["hv"], HT, lambda k: float(np.interp(k / 60, X, K)), int(z * 60) + 80, n=8500)); s.draw(c, t * 60, 1.0 * (1 - .92 * g))
     if g > .02: j = silk("hookj", lambda: Polar(D["su"], D["sv"], ST, lambda k: dy("2026-12-24T18:00"), int((q + 1.5 - w) * 60) + 120, n=6500, south=32, height=9, reach=230., trail=80, life=190, speedy=60)); j.draw(c, (t - w + 1) * 60, .75 * g, .0030, 14, 78)
-    im = finish(bloom=.9, th=.5, vig=.25); f = fade(t, -1, d1 + .2, .5, .5); text(im, 84, 400, "The vortex", "d", 262, IVORY, f, shadow=1.8); text(im, 84, 680, "broke.", "d", 262, COR, f, shadow=1.8); text(im, 92, 1010, date(h), "b", 78, IVORY, f)
-    rise(im, t, w, q - .1, 84, 380, "12.8°C", "d", 340, WARM); rise(im, t, w + .2, q - .1, 92, 790, "Britain’s warmest", "s", 80); rise(im, t, w + .2, q - .1, 92, 886, "Christmas night on record", "s", 80); f = fade(t, cue("hook2", "breaks", .6) - .6); text(im, 84, 400, "Again in", "d", 262, IVORY, f, shadow=1.8); text(im, 84, 680, "January?", "d", 262, GOLD, f, shadow=1.8); credit(im, NASA if g < .5 else "Wind six miles up, 24 December: NOAA GFS analysis. Temperature: Met Office, reported 25 December"); return im
+    im = finish(bloom=.9, th=.5, vig=.25); f = fade(t, -1, d1 + .2, .5, .5); text(im, 84, 400, "The vortex", "d", 262, IVORY, f, shadow=1.8); text(im, 84, 680, "broke.", "d", 262, COR, f, shadow=1.8); dated(im, 92, 1010, date(h), "b", 78, IVORY, f)
+    rise(im, t, w, q - .1, 84, 380, "12.8°C", "d", 340, WARM); rise(im, t, w + .2, q - .1, 92, 790, "Britain’s warmest", "s", 80); rise(im, t, w + .2, q - .1, 92, 886, "Christmas night on record", "s", 80); f = fade(t, cue("hook2", "breaks", .6) - .6); text(im, 84, 400, "Again in", "d", 262, IVORY, f, shadow=1.8); text(im, 84, 680, "January?", "d", 262, GOLD, f, shadow=1.8); text(im, 92, 1010, f"{NB} of 31 forecasts say yes", "b", 78, IVORY, fade(t, cue("hook2", "twelve|12", .7) - .4)); credit(im, NASA if g < .5 else "Wind six miles up, 24 December: NOAA GFS analysis. Temperature: Met Office, reported 25 December"); return im
 def what(t):
     a, z = S_("what"), Z_("what"); X, K = clockcurve([(a, dy("2026-12-15")), (z, dy("2026-12-19"))], a, z); h = float(np.interp(t, X, K)); c = top([(a - 1, 0, 77, 31000, 0, 0, .34, 0), (z + 1, 14, 79, 25500, 6, -14, .36, 0)])(t); m = b0("what2") - .3; f = float(ease((t - m - .5) / 1.6))
     globe(c); bands(c, at(D["hu"], HT, h), UB, UC, .42 * (1 - f)); bands(c, at(D["ht"], HT, h), TB, TC, .62 * f, cell=2.0); coast(c, 1, uk=.5); silk("what", lambda: Polar(D["hu"], D["hv"], HT, lambda k: float(np.interp(a + k / 60, X, K)), int((z - a) * 60) + 80, n=8500, seed=7)).draw(c, (t - a) * 60, 1.0 - .35 * f)
@@ -92,7 +95,7 @@ def brk(t):
     a, z = S_("break"), Z_("break"); s1, s2, bk = cue("break1", "two", .36), cue("break1", "eleventh|11th|11", .55), cue("break1", "backwards", .97); m = b0("break2") - .3
     X, K = clockcurve([(a, dy("2026-10-24")), (s1 - .4, dy("2026-10-26")), (s2, dy("2026-11-08")), (bk - .6, dy("2026-11-11T12:00")), (m, dy("2026-11-11T18:00")), (z, dy("2026-11-13"))], a, z, 14); h = float(np.interp(t, X, K)); c = top([(a - 1, 0, 78, 30500, 0, 0, .34, 0), (bk, 0, 76, 28500, 0, 0, .34, 0), (z + 1, 4, 74, 26000, 5, -3, .34, 0)])(t); f = float(ease((t - m) / 1.4))
     globe(c); bands(c, at(D["hu"], HT, h), UB, UC, .46 * (1 - f)); bands(c, at(D["ht"], HT, h), TB, TC, .66 * f, cell=2.0); coast(c, 1, uk=.5); silk("break", lambda: Polar(D["hu"], D["hv"], HT, lambda k: float(np.interp(a + k / 60, X, K)), int((z - a) * 60) + 80, n=9000, seed=11)).draw(c, (t - a) * 60, 1.05 - .4 * f)
-    im = finish(bloom=.9, th=.5, vig=.25); e = fade(t, a + .3); text(im, 72, 70, date(h), "d", 170, IVORY, e * (1 - f)); gauge(im, h, e * (1 - f), y=330); lo, la = middle(h); x, y, _ = P_(c, lo, la); r = e * (1 - f)
+    im = finish(bloom=.9, th=.5, vig=.25); e = fade(t, a + .3); dated(im, 72, 70, date(h), "d", 170, IVORY, e * (1 - f)); gauge(im, h, e * (1 - f), y=330); lo, la = middle(h); x, y, _ = P_(c, lo, la); r = e * (1 - f)
     glows(im, [([(x + 46 * np.cos(q), y + 46 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 60)], GOLD, 8, r)]); text(im, x + 72, y - 40, "centre of the vortex", "b", 50, GOLD, r, shadow=2); x, y, _ = P_(c, 0, 90); ring(im, x, y, 9, IVORY, r); text(im, x - 24, y - 70, "North Pole", "s", 42, IVORY, r * (np.hypot(*(np.array(P_(c, lo, la)[:2]) - (x, y))) > 170), "r", shadow=2); key(im, r)
     rise(im, t, m + .1, 1e3, 72, 70, "Sudden stratospheric", "d", 128); rise(im, t, m + .1, 1e3, 72, 220, "warming", "d", 128, WARM); w = cue("break2", "earliest", .6) - .3; rise(im, t, w, 1e3, 72, 560, "This one: 10 November", "d", 110, GOLD); rise(im, t, w + .5, 1e3, 78, 730, "Earliest before it: 28 November", "s", 66); rise(im, t, w + .7, 1e3, 78, 816, "1968, and again last year", "s", 66); credit(im, NASA + ". List: NOAA" if t > m else NASA); return im
 def line(im, h, x0, x1, y0, y1, a, hot):
@@ -105,7 +108,7 @@ def back(t):
     a, z, m = S_("back"), Z_("back"), b0("back2") - .3; pk = cue("back1", "eighteenth|18th|18", .5); X, K = clockcurve([(a, dy("2026-11-11")), (a + 1.2, dy("2026-11-11T12:00")), (pk + 1.2, dy("2026-12-18T12:00")), (m, dy("2026-12-18T18:00")), (z, dy("2026-12-25T06:00"))], a, z, 14); h = float(np.interp(t, X, K)); f = float(ease((t - m + .2) / 1.8))
     c = top([(a - 1, 0, 77, 33000, 0, 0, .42, .06), (m - .3, 0, 78, 30500, 0, 0, .42, .06), (m + 2.0, -14, 54, 13500, 6, 4, .22, 0), (z + 1, -8, 54, 11000, 8, 4, .30, 0)])(t); globe(c, night=1.6 + .8 * f); bands(c, at(D["hu"], HT, h), UB, UC, .42 * (1 - f)); coast(c, 1, uk=.5 + .5 * f); silk("back", lambda: Polar(D["hu"], D["hv"], HT, lambda k: float(np.interp(a + k / 60, X, K)), int((m + 2.5 - a) * 60) + 80, n=8500, seed=5)).draw(c, (t - a) * 60, 1.0 * (1 - f)) if f < .99 else None
     if f > .01: silk("backj", lambda: Polar(D["su"], D["sv"], ST, lambda k: float(np.interp(k / 60, [0, z - m], [dy("2026-12-22"), dy("2026-12-25T06:00")])), int((z - m) * 60) + 140, n=9000, south=30, height=9, reach=240., trail=80, life=190, speedy=60)).draw(c, (t - m) * 60, .85 * f, .0028, 12, 80)
-    im = finish(bloom=.9, th=.5, vig=.25); e = fade(t, a + .2, m + .2); text(im, 72, 60, date(h), "d", 130, IVORY, e)
+    im = finish(bloom=.9, th=.5, vig=.25); e = fade(t, a + .2, m + .2); dated(im, 72, 60, date(h), "d", 130, IVORY, e)
     if e > .01: p = line(im, min(h, MT[-1]), 90, 1240, 330, 1190, e, h); g = fade(t, pk + .6, m + .2); text(im, 1210, 236, f"{speed(dy('2026-12-18T12:00')):.0f} mph", "d", 150, ICE_, g, "r")
     w = cue("back2", "christmas", .62) - .3; rise(im, t, m + .5, w, 72, 70, "Strong vortex,", "d", 170); rise(im, t, m + .7, w, 72, 270, "strong Atlantic wind", "d", 170, ICE_); rise(im, t, w, 1e3, 72, 90, "12.8°C", "d", 330, WARM); rise(im, t, w + .2, 1e3, 82, 490, "Abergwyngregyn, Gwynedd", "b", 66); rise(im, t, w + .2, 1e3, 82, 580, "the lowest it got on Christmas night", "s", 60); pin(im, c, -4.01, 53.23, "", fade(t, w), s=54, col=WARM, r=16); credit(im, NASA if t < m else "Wind six miles up, 22 to 25 December: NOAA GFS analysis. Temperature: Met Office, reported 25 December"); return im
 # ── thirty-eight Februaries ──
@@ -127,18 +130,21 @@ def night(t, a, z, lon=0): c = top([(a - 1, lon, 78, 21000, 0, 0, 0, 0), (z + 1,
 def cetband(im, t, a, a1):
     """every year of central England's temperature is too much to read; its length is the point"""
 def so(t):
-    a, z = S_("so"), Z_("so"); m2, m3 = b0("so2") - .2, b0("so3") - .2; im = night(t, a, z); O, N = tiles(); order = np.argsort(np.argsort(CET)); s0 = cue("so1", "since", .4) - 1.0; s2 = cue("so2", "blue", .7) - .5; u3 = float(ease((t - m3 + .1) / 1.5)); nc = int(COLD.sum())
-    text(im, 72, 34, "Every midwinter collapse since 1958", "d", 104, IVORY, fade(t, a + .2, m3)); g1 = fade(t, s2, m3); 
-    for n in range(38):
-        c0, r0 = n % 8, n // 8; x, y, w = 72 + c0 * 304, 190 + r0 * 236, 288; h = 214; k = order[n]
-        if k < nc: c1, r1 = k % 6, k // 6; x1, y1 = 72 + c1 * 246, 420 + r1 * 218
-        else: k -= nc; c1, r1 = k % 4, k // 4; x1, y1 = 1570 + c1 * 232, 420 + r1 * 218
-        d = float(ease((t - m3 + .1 - .012 * order[n]) / 1.3)); w1 = 232 if order[n] < nc else 218; X, Y, W_ = mix(x, x1, d), mix(y, y1, d), mix(w, w1, d); H_ = W_ * h / w; e = fade(t, max(s0, a + .3) + n * .055, 1e9, .35); f = float(ease((t - s2 - n * .035) / .5)); im_ = O[n] if f >= 1 else N if f <= 0 else N * (1 - f) + O[n] * f; paste(im, im_, X, Y, W_, H_, e, (120, 200, 255) if COLD[n] else (255, 190, 100), 5 * f); text(im, X + 14, Y + H_ - 56, f"{EV[n]:%b} {EV[n].year}", "b", 38, IVORY, e, shadow=2.4)
-    if g1 > .01:
-        pass
-    x, y = 72, 1386
-    if t > m3 - .5: f = fade(t, m3 + .5); text(im, 72, 40, f"{nc}", "d", 300, ICE_, f); w = width(f"{nc}", "d", int(300 * Q)) / Q; text(im, 72 + w + 40, 90, "colder", "d", 120, ICE_, f); text(im, 72 + w + 44, 236, "than normal in England", "s", 54, IVORY, f); text(im, 1570, 40, f"{38 - nc}", "d", 300, WARM, f); w = width(f"{38 - nc}", "d", int(300 * Q)) / Q; text(im, 1570 + w + 40, 90, "milder", "d", 120, WARM, f)
-    v = fade(t, cue("so3", "ordinary", .5) - .3); text(im, 1540, 1318, "Any stretch of winter: 44% colder", "s", 54, IVORY, v); text(im, 640, 1318, "After a collapse: 63%", "b", 54, ICE_, v); credit(im, "Weeks 3 to 6 after each collapse. Dates: NOAA. Maps: ERA5. Colder or milder: Met Office HadCET" if t < m3 else "Dates: NOAA. ERA5, HadCET"); return im
+    a, z, q = S_("so"), Z_("so"), cue("so1", "took", .28) - .45
+    def ask():
+        h = dy("2026-11-11T12:00") + .12 * (t - a); c = top([(a - 1, 0, 74, 29000, 0, 0, .40, -.06), (q + 2, 0, 70, 24500, 2, 4, .40, -.06)])(t); globe(c); bands(c, at(D["hu"], HT, h), UB, UC, .42); coast(c, 1, uk=1.0); silk("so", lambda: Polar(D["hu"], D["hv"], HT, lambda k: dy("2026-11-11T12:00") + .002 * k, int((q + 1.2 - a) * 60) + 80, n=8500, seed=6)).draw(c, (t - a) * 60, 1.0); im = finish(bloom=.9, th=.5, vig=.25); text(im, 72, 110, "Does it bring", "d", 220, IVORY, fade(t, a + .2)); text(im, 72, 350, "the cold?", "d", 250, ICE_, fade(t, a + .2)); credit(im, "Wind 19 miles up, 11 November: NOAA GFS analysis"); return im
+    def wall():
+        m2, m3 = b0("so2") - .2, b0("so3") - .2; im = night(t, a, z); O, N = tiles(); order = np.argsort(np.argsort(CET)); nc = int(COLD.sum()); bl, og = cue("so2", "blue", .7) - .3, cue("so2", "orange", .88) - .3; ST_ = max(.05, (m2 + .6 - (q + .4)) / 38)
+        text(im, 72, 34, "38 collapses since 1958", "d", 104, IVORY, fade(t, q + .2, m3)); text(im, 2488, 62, "November to February", "s", 58, IVORY, fade(t, q + .4, m2 + .4), "r"); text(im, 2488, 62, "2 to 6 weeks later", "b", 58, IVORY, fade(t, m2 + .6, m3), "r")
+        for n in range(38):
+            c0, r0 = n % 8, n // 8; x, y, w = 72 + c0 * 304, 190 + r0 * 236, 288; h = 214; k = order[n]
+            if k < nc: c1, r1 = k % 6, k // 6; x1, y1 = 72 + c1 * 246, 420 + r1 * 218
+            else: k -= nc; c1, r1 = k % 4, k // 4; x1, y1 = 1570 + c1 * 232, 420 + r1 * 218
+            d = float(ease((t - m3 + .1 - .012 * order[n]) / 1.3)); w1 = 232 if order[n] < nc else 218; X, Y, W_ = mix(x, x1, d), mix(y, y1, d), mix(w, w1, d); H_ = W_ * h / w; e = fade(t, q + .4 + n * ST_, 1e9, .45); f = float(ease((t - (bl if COLD[n] else og)) / .4)); on = float(ease((t - bl) / .4)) * (1 - float(ease((t - og) / .4))); dim = 1 - .55 * on * (not COLD[n])
+            paste(im, O[n] * dim, X, Y, W_, H_, e, (120, 200, 255) if COLD[n] else (255, 190, 100), 7 * f); text(im, X + 14, Y + H_ - 56, f"{EV[n]:%b} {EV[n].year}", "b", 38, IVORY, e, shadow=2.4)
+        if t > m3 - .5: f = fade(t, m3 + .5); text(im, 72, 40, f"{nc}", "d", 300, ICE_, f); w = width(f"{nc}", "d", int(300 * Q)) / Q; text(im, 72 + w + 40, 90, "colder", "d", 120, ICE_, f); text(im, 72 + w + 44, 236, "than normal in England", "s", 54, IVORY, f); text(im, 1570, 40, f"{38 - nc}", "d", 300, WARM, f); w = width(f"{38 - nc}", "d", int(300 * Q)) / Q; text(im, 1570 + w + 40, 90, "milder", "d", 120, WARM, f)
+        v = fade(t, cue("so3", "ordinary", .5) - .3); text(im, 1540, 1318, "Any stretch of winter: 44% colder", "s", 54, IVORY, v); text(im, 640, 1318, "After a collapse: 63%", "b", 54, ICE_, v); credit(im, "Weeks 3 to 6 after each collapse, against normal. Dates: NOAA. Maps: ERA5. Colder or milder: Met Office HadCET" if t < m3 else "Dates: NOAA. ERA5, HadCET"); return im
+    return melt(t, [(0, ask), (q, wall)])
 # ── two winters ──
 PB = (-60, 30, 60, 90); PLA = 30 + 1.5 * np.arange(41); PLO = -60 + 1.5 * np.arange(81)
 I18, I24 = (next(i for i, e in enumerate(EV) if e.year == y and e.month == m) for y, m in ((2018, 2), (2024, 1)))
@@ -195,19 +201,18 @@ def fut(i, d): j = int(np.clip(np.floor(d), 0, 34)); u = d - j; return D["eu"][i
 def jan(t):
     a, z, m2, m3 = S_("jan"), Z_("jan"), b0("jan2") - .3, b0("jan3") - .3; f = float(ease((t - m3 + .1) / .8)); lx, ly, dm, l, e = disc()
     def wall():
-        im = night(t, a, z, 40); d = float(np.interp(t, *clockcurve([(a, 0), (a + 2.2, 0), (m2 + .4, 12), (m2 + 6.2 if m2 + 6.2 < m3 - .6 else m3 - .6, 35), (z, 35)], a, z, 10))); day = D0 + dt.timedelta(days=int(d + 1e-6)); text(im, 72, 26, f"{day.day} {day:%B}", "d", 132, IVORY, fade(t, a + .2)); text(im, 2488, 34, "31 forecasts of the vortex", "s", 62, IVORY, fade(t, a + .2), "r"); n = int((FIRST <= d).sum())
+        im = night(t, a, z, 40); d = float(np.interp(t, *clockcurve([(a, 0), (a + 2.2, 0), (m2 + .4, 12), (m2 + 6.2 if m2 + 6.2 < m3 - .6 else m3 - .6, 35), (z, 35)], a, z, 10))); day = D0 + dt.timedelta(days=int(d + 1e-6)); dated(im, 72, 26, f"{day.day} {day:%B}", "d", 132, IVORY, fade(t, a + .2)); text(im, 2488, 34, "31 forecasts of the vortex", "s", 62, IVORY, fade(t, a + .2), "r"); n = int((FIRST <= d).sum())
         for i in range(31):
             x, y = 72 + (i % 8) * 305, 208 + (i // 8) * 290; v = cv2.remap(np.concatenate([u := fut(i, d), u[:, :1]], 1), lx, ly, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); o, g = steps(v, UB, UT); o = o * (.86 + .14 * l) + (255 - o) * .30 * e; k = fade(t, a + .3 + i * .05, 1e9, .3); w = 272; X, Y = x, y
             b = float(np.clip((d - FIRST[i]) / .8, 0, 1)); b0_ = im[int(Y * Q):int(Y * Q) + int(np.ceil(w * Q)), int(X * Q):int(X * Q) + int(np.ceil(w * Q))]; q = cv2.resize(np.concatenate([o, dm * 255], 2), b0_.shape[1::-1], interpolation=cv2.INTER_AREA); M_ = q[..., 3:] / 255 * k * (1 - .45 * (1 - b) * float(ease((d - 30) / 4))); b0_[:] = np.clip(b0_ * (1 - M_) + q[..., :3] * M_, 0, 255).astype(np.uint8)
             if b > .01: glows_ring(im, X + w / 2, Y + w / 2, w / 2, GOLD, b)
         g = fade(t, m2); text(im, 72 + 7 * 305 + 136, 208 + 3 * 290 + 6, f"{n}", "d", 210, GOLD, g, "m"); text(im, 72 + 7 * 305 + 136, 208 + 3 * 290 + 222, "broken", "b", 52, GOLD, g, "m"); r = cue("jan2", "nineteenth|19th|19", .95) - .6; credit(im, f"NOAA GEFS, 31 runs of {D0.day} December. Broken: average wind at 60°N, 19 miles up, turns backwards"); return im
-    def lines():
-        im = night(t, a, z, 40); x0, x1, y0, y1 = 230, 1980, 330, 1200; X = lambda d: x0 + (x1 - x0) * np.asarray(d, float) / 35; Y = lambda v: y1 - (y1 - y0) * (np.asarray(v) * MPH + 50) / 190; e_ = fade(t, m3); xs = np.linspace(0, 35, 220); U_ = float(ease((t - m3 - .1) / 2.0)) * 35.01; L = []
-        for i in np.argsort(BROKE): c = Pc(np.arange(36), E60[i])(xs); P = np.stack([X(xs), Y(c)], 1); L.append((upto(P, X(U_)), GOLD if BROKE[i] else (96, 190, 246), 5 if BROKE[i] else 3.4, .95 if BROKE[i] else .55))
-        m = np.zeros((H, W), np.uint8); cv2.rectangle(m, (int(x0 * Q), int(Y(0) * Q)), (int(x1 * Q), int(y1 * Q)), 255, -1); blend(im, m, COR, .20 * e_); stroke(im, [(x0, Y(0)), (x1, Y(0))], COR, 5, .9 * e_); glows(im, L); text(im, x0 + 24, Y(0) + 18, "backwards: the vortex breaks", "b", 54, COR, e_); [text(im, x0 - 26, Y(v / MPH) - 34, f"{v}", "b", 52, IVORY, e_, "r") for v in (0, 50, 100)]; text(im, x0 - 26, Y(127 / MPH), "mph", "s", 46, IVORY, e_, "r")
-        for d in (0, 5, 12, 19, 26, 33): q = D0 + dt.timedelta(days=d); text(im, X(d), y1 + 16, f"{q.day} {q:%b}", "b", 50, IVORY, e_, "m")
-        text(im, 72, 40, "How likely is a break?", "d", 150, IVORY, e_); w = cue("jan3", "higher", .3) - .4; text(im, 2080, 420, f"{NB} of 31", "d", 122, GOLD, fade(t, m3 + 1.2)); text(im, 2084, 570, "NOAA", "b", 58, IVORY, fade(t, m3 + 1.2)); text(im, 2080, 740, "60–75%", "d", 122, IVORY, fade(t, w)); text(im, 2084, 890, "Severe Weather", "s", 54, IVORY, fade(t, w)); text(im, 2084, 956, "Europe’s count", "s", 54, IVORY, fade(t, w)); credit(im, f"NOAA GEFS, run of {D0.day} December. Severe Weather Europe, 23 December: mid to late January, three systems"); return im
-    return melt(t, [(0, wall), (m3, lines)])
+    def one():
+        T = np.arange(len(D["fu"]), dtype=float); X, K = clockcurve([(m3 - 1, 13), (m3 + .8, 14), (z - .6, 34.5), (z + 1, 34.8)], m3, z, 14); d = float(np.interp(t, X, K)); c = top([(m3 - 1, 0, 77, 31500, 0, 0, .36, 0), (z + 1, 10, 79, 28500, 4, -8, .36, 0)])(t); globe(c); bands(c, at(D["fu"], T, d), UB, UC, .42); coast(c, 1, uk=.7)
+        silk("fut", lambda: Polar(D["fu"], D["fv"], T, lambda k: float(np.interp(m3 + k / 60, X, K)), int((z - m3) * 60) + 80, n=8500, seed=8)).draw(c, (t - m3) * 60, 1.0); im = finish(bloom=.9, th=.5, vig=.25); q = D0 + dt.timedelta(days=int(d)); w = cue("jan3", "higher", .3) - .5; n = cue("jan3", "strong", .5) - .4
+        dated(im, 72, 60, f"{q.day} {q:%B}", "d", 150, IVORY); text(im, 80, 250, "one of the 12 that break", "s", 60, IVORY); rise(im, t, m3 + .4, w, 72, 470, f"{NB} of 31", "d", 230, GOLD); rise(im, t, m3 + .5, w, 82, 750, "forecasts from NOAA break it", "s", 62)
+        rise(im, t, w, 1e3, 72, 470, "60–75%", "d", 230, GOLD); rise(im, t, w + .1, 1e3, 82, 750, "in Severe Weather Europe’s count", "s", 62); rise(im, t, n, 1e3, 72, 930, "+ a strong El Niño", "d", 120, WARM); credit(im, f"NOAA GEFS, run of {D0.day} December. 60–75%: Severe Weather Europe, 23 December, mid to late January, three systems. El Niño: NOAA CPC"); return im
+    return melt(t, [(0, wall), (m3, one)])
 def glows_ring(im, x, y, r, col, a): m = np.zeros((H, W), np.uint8); cv2.circle(m, (int(x * Q * 16), int(y * Q * 16)), int(r * Q * 16), 255, max(2, int(9 * Q)), cv2.LINE_AA, 4); blend(im, m, col, a)
 # ── the wait ──
 def pres(h):
