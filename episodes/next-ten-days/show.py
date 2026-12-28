@@ -9,7 +9,8 @@ Flat maps only, straight from the model grids, lying on land at dusk with the re
  tiles    the same moment in the last few forecasts: did it say so yesterday?
  roads    two groups of the 51 side by side, their pressure and their wind
  models   the forecasting centres side by side
- ending   a calm map, words only in the top third, for the last 12 seconds
+ ending   a calm map, words only in the top third, for the last 12 seconds (a film that points to the next one)
+ ident    the Weather Wrapped globe and name over the last map: how a film closes
 All sizes are for a picture 2560 by 1440. Colours, keys and checks are at the top."""
 import json, os, subprocess, sys, time
 from functools import lru_cache
@@ -22,7 +23,7 @@ import utj.flat as _F
 _F.MAP = _F.MAP.replace("void shade(", "vec3 gW=vec3(0); float gX=1.;\nvoid shade(").replace("C=mix(C,pow(c.rgb,vec3(2.2))*1.15,k);", "C=mix(C,pow(c.rgb,vec3(2.2))*1.15*gX+gW,k);").replace("float dry=1.-smoothstep(.35,.65,m);", "float dry=1.-smoothstep(.35,.65,m); gX=mix(1.,clamp(.84+(lu-.08)*1.1,.74,1.16),dry); gW=vec3(1.,.72,.36)*max(G.r-1.35*G.b-.14,0.)*.95*dry;")
 assert "gW=vec3(1." in _F.MAP and "*gX+gW" in _F.MAP
 from utj.flat import Flat, View, lut, M as _M; from utj.type import *; from utj.type import text as _text; from utj.wind import Air
-from data import CITY
+from data import CITY; import ident as _ID
 H = int(os.environ.get("UTJ_H", 1440)); W = H * 16 // 9; Q = H / 1440; FPS = 60; NAME = os.path.basename(FILM); BASE = os.environ.get("N10_BASE", f"{ROOT}/cache/gl/n10"); PACK = os.environ.get("N10_PACK", f"{ROOT}/cache/n10/{NAME}/pack.npz")
 Flat.world = lambda s: None; G = Flat(W, H)
 _v = _F.LV.replace("+t*(k.x*2.-1.)*w*.18", ""); assert _v != _F.LV; G.lg = G.c.program(vertex_shader=_v, fragment_shader=_F.LG)      # glowing threads: the pieces meet without overlapping, or they look like beads
@@ -242,6 +243,10 @@ def models(t, a, L, keys, town=None, view=(-3.6, 54.6, 1420), title=None, note=N
 def ending(t, cam, keys, name, words, a, note=None):
     """a calm map for the last seconds: words only in the top third, so two films can sit below"""
     im = flow(t, cam, keys, name, clock=False, wind=1.1, rain=.55, note=note); f = E(t, DUR - .9, DUR - .05); [rise(im, t, a + i * .5, 1e9, 72, 60 + i * 150, s, "d", 136, c) for i, (s, c) in enumerate(words)]; return (im * (1 - f)).astype(np.uint8) if f > 0 else im
+IDENT = _ID.start(TM)
+def ident(t, im):
+    """the last scene: give it the map that is still moving underneath"""
+    return im if t < IDENT else _ID.over(im, t - IDENT, DUR - t, text, rise, fade, ease)
 # ═════════════ making pictures ═════════════
 SPAN = [-1e9, 1e9]
 def br(t):
