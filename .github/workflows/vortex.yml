@@ -1,0 +1,40 @@
+# Draws the polar vortex film on the free runners. Open data only.
+# data/vortex.txt: "test NAME:FROM:TO ..." draws those seconds; a name:time,time, draws single pictures; "film PARTS" draws it all; "parts PARTS i i i" draws those pieces again.
+name: vortex
+on: {push: {branches: [main], paths: [data/vortex.txt]}}
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python - >> "$GITHUB_OUTPUT" <<'E'
+          import json
+          a = open("data/vortex.txt").read().split()
+          print("m=" + json.dumps(a[1:] if a[0] == "test" else a[2:] if a[0] == "parts" else [str(i) for i in range(int(a[1]))]))
+          print("n=" + ("0" if a[0] == "test" else a[1]))
+          E
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env: {GH_TOKEN: '${{ github.token }}', UTJ_H: '1440', UTJ_VORTEX: "${{ github.workspace }}/wc/v.npz", F: episodes/polar-vortex-2027/film.py}
+    strategy: {fail-fast: false, max-parallel: 20, matrix: {i: '${{ fromJSON(needs.plan.outputs.m) }}'}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl contourpy
+      - run: mkdir wc && gh release download drought-data -p "vortex.zip" && unzip -q vortex.zip -d wc && rm vortex.zip
+      - if: needs.plan.outputs.n != '0'
+        run: python $F --part ${{ matrix.i }} ${{ needs.plan.outputs.n }} "$PWD/out"
+      - if: needs.plan.outputs.n == '0'
+        run: |
+          IFS=: read n a b <<< "${{ matrix.i }}"; mkdir -p out; date +%s
+          python $F --stills out ${a//,/ } $b; date +%s
+          [ -z "$b" ] || python $F --clip $a $b out/$n.mp4 | while read k; do echo "$k $(date +%s)"; done
+      - uses: actions/upload-artifact@v4
+        with: {name: "pv-${{ needs.plan.outputs.n == '0' && format('t{0}', strategy.job-index) || matrix.i }}", path: out, retention-days: 3}
