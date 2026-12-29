@@ -26,7 +26,7 @@ EA, MO = "Environment Agency", "Met Office"
 # ── the shared Earth, with two things of this film's own: a real daylight picture on the land, and England filled with water ──
 PL.FRAG = PL.FRAG.replace("uniform vec4 calm;", "uniform vec4 calm; uniform sampler2D pa,pb; uniform vec4 pbb; uniform float pk,pe,vk,vlev,vt,vm,vml,feng;", 1).replace("mix(1.,isl,fland)", "mix(1.,isl,fland)*mix(1.,me,feng)", 1).replace("float data=0.;", """float data=0.; float me=0.; if(reg>0.&&u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.) me=float(texelFetch(cel,ivec2(u*vec2(textureSize(cel,0))),0).r>0u)*isl;
  if(pk>0.){ vec2 z=vec2((l.x-pbb.x)/(pbb.z-pbb.x),(pbb.w-l.y)/(pbb.w-pbb.y)); if(z.x>0.&&z.x<1.&&z.y>0.&&z.y<1.){ vec4 A=texture(pa,z),B=texture(pb,z); float x=l.x-pe; vec3 c=pow(mix(B.rgb,A.rgb,smoothstep(-.012,.012,x)),vec3(2.2)); float k=A.a*isl*pk; W=mix(W,c*1.05,k)+vec3(1.,.82,.5)*(exp(-x*x*5e3)*.55+exp(-x*x*90.)*.05)*k; data=k; } }
- if(vk>0.){ float y=l.y-(vlev+.016*sin(l.x*9.+vt*1.7)+.010*sin(l.x*19.-vt*1.2)); float wet=smoothstep(.007,-.007,y); vec3 dp=mix(vec3(.010,.075,.40),vec3(.055,.52,.72),smoothstep(-3.2,0.,y))*(.95+.05*sin(l.y*16.+sin(l.x*3.+vt*.3)*1.4+vt*.5)); W=mix(W,mix(vec3(.0035,.007,.018),dp,wet)+vec3(.8,1.,1.)*exp(-y*y*8000.)*1.1,vk*me); float q0=texture(celd,u).r*255./8./(length(vg*vec2(textureSize(cel,0)))+1e-6); W+=vec3(.30,.80,1.1)*(exp(-q0*q0/5.)*1.0+exp(-q0/13.)*.22)*smoothstep(.48,.30,texture(celd,u).r)*vk; float ym=l.y-vml; W+=vec3(1.,.66,.20)*exp(-ym*ym*22000.)*smoothstep(.35,.45,fract(l.x*5.))*1.6*vm*me*vk; data=max(data,vk*me); }""", 1)
+ if(vk>0.){ float y=l.y-(vlev+.016*sin(l.x*9.+vt*1.7)+.010*sin(l.x*19.-vt*1.2)); float wet=smoothstep(.007,-.007,y); vec3 dp=mix(vec3(.010,.075,.40),vec3(.055,.52,.72),smoothstep(-3.2,0.,y))*(.95+.05*sin(l.y*16.+sin(l.x*3.+vt*.3)*1.4+vt*.5)); W=mix(W,mix(vec3(.0095,.019,.050),dp,wet)+vec3(.8,1.,1.)*exp(-y*y*8000.)*1.1,vk*me); float q0=texture(celd,u).r*255./8./(length(vg*vec2(textureSize(cel,0)))+1e-6); W+=vec3(.30,.80,1.1)*(exp(-q0*q0/5.)*1.0+exp(-q0/13.)*.10)*smoothstep(.48,.30,texture(celd,u).r)*vk; float ym=l.y-vml; W+=vec3(1.,.66,.20)*exp(-ym*ym*22000.)*smoothstep(.35,.45,fract(l.x*5.))*1.6*vm*me*vk; data=max(data,vk*me); }""", 1)
 class Film(PL.Planet):
     def __init__(s):
         super().__init__(W, H, float(os.environ.get("UTJ_SS", 1.5))); s.kept = OrderedDict(); s.on = None; g = lambda n: cv2.imread(f"{LK}/{n}.png", 0); s.region(g("land"), g("land_d"), (-11.0, 49.7, 2.2, 61.0))
@@ -37,6 +37,8 @@ class Film(PL.Planet):
         if s.on == n: return
         for k in ("cel", "celd"): s.T.pop(k, None)
         if n in s.kept: s.T["cel"], s.T["celd"] = s.kept[n]; s.kept.move_to_end(n)
+        elif n == "july29":      # that day Hampshire and the Isle of Wight went into drought, Sussex not until 10 August: the county line splits that one area
+            i, d = [cv2.imread(f"{LK}/{q}.png", 0)[::2, ::2] for q in ("area", "area_d")]; h, w = i.shape; la = 61 - (np.arange(h) + .5)[:, None] / h * 11.3; lo = -11 + (np.arange(w) + .5)[None] / w * 13.2; i = np.where((i == NAMES.index("Solent and South Downs") + 1) & (lo > -.93 + .63 * (la - 50.83)), 15, i); s.areas(i.astype(np.uint16), d // 2); s.kept[n] = (s.T["cel"], s.T["celd"])
         elif n == "both":
             i, d, e = [cv2.imread(f"{LK}/{q}.png", 0)[::2, ::2] for q in ("chalk", "chalk_d", "eng")]; s.areas(np.where(i > 0, 1, (e > 0) * 2).astype(np.uint16), d // 2); s.kept[n] = (s.T["cel"], s.T["celd"])
         else:
@@ -44,20 +46,22 @@ class Film(PL.Planet):
             if len(s.kept) > 3: _, o = s.kept.popitem(last=False); [x.release() for x in o]
         s.on = n
     def ground(s, c, area="eng", pic=None, pk=1.0, water=None, vk=1.0, t=0.0, mark=None, vm=0.0, feng=0.0, **k):
-        s.use(area); u = dict(pk=0.0, vk=0.0, vm=0.0, feng=feng, vt=t)
+        s.far = c.dist; s.use(area); u = dict(pk=0.0, vk=0.0, vm=0.0, feng=feng, vt=t)
         if pic is not None:
             a, b, e = pic
             if s.pics != (a, b): s.texture("pa", comp(a)); s.texture("pb", comp(b)); s.pics = (a, b)
             u.update(pk=pk, pe=e, pbb=UB)
         if water is not None: u.update(vk=vk, vlev=level(water), vml=level(mark) if mark else 0.0, vm=vm)
         for n, i in (("pa", 12), ("pb", 13)): s.T[n].use(i); s.pq[n].value = i
-        s.set(s.pq, **u); s.draw(c, **{**dict(coast=.85, lights=.75, calm=(-1.45, .05, .95, .82)), **k})
+        s.set(s.pq, **u); s.draw(c, **{**dict(coast=.85, lights=.75, calm=(-1.45, .05, .90, .42)), **k})
 G = Film(); D = np.load(f"{LK}/data.npz"); Z = np.load(f"{DR}/misc/uk.npz"); PT = json.load(open(f"{DR}/misc/pts.json"))
 level = lambda p: float(np.interp(p / 100, np.linspace(0, 1, 201), D["lev"]))
 def path(keys):
     """one camera through (time, lon, lat, distance, shift x, shift y)"""
     k = np.array(keys, float); k[:, 3] = np.log(k[:, 3]); f = PchipInterpolator(k[:, 0], k[:, 1:]); a, z = k[0, 0], k[-1, 0]; return lambda t: (lambda v: Cam(v[0], v[1], float(np.exp(v[2])), 0, 0, 34, shift=(float(v[3]), float(v[4]))))(f(np.clip(t, a, z)))
-def end(b=.6, **k): return G.end(**{**dict(bloom=b, th=.55, vig=.15, sat=1.1), **k})
+def end(b=.6, **k):
+    """soft glow from space, very little close in"""
+    q = float(np.clip((5200 - G.far) / 2900, 0, 1)); v = {**dict(bloom=b, th=.55, vig=.15, sat=1.1), **k}; v["bloom"] = mix(b, min(b, .38), q); v["th"] = mix(v["th"], .95, q); v["vig"] = mix(v["vig"], .08, q); return G.end(**v)
 
 # ── words on the picture ──
 def words(im, t, a, z, top, title, sub="", y=150, x=110, size=112, col=IVORY, topcol=GOLD):
@@ -186,7 +190,7 @@ def thirst(t):
 def flash(t):
     a, z = S["flash"], S["res"]; q, m, n = cue("flash1", "six") - .1, cue("flash1", "half") - .3, cue("flash1", "flash") - .4; c = path([(a - 1, *ENG(d=1560)), (z + 1, *ENG(d=1350))])(t); o = sorted(J29, key=lambda x: -EAST[x]); al = np.zeros(14)
     for i, x in enumerate(o): al[NAMES.index(x)] = ease((t - q - .2 - i * (m + .5 - q) / len(o)) / .45) * .92
-    d = DAY("07-23") + 6 * float(np.clip((t - q) / (m - q + .4), 0, 1)); G.ground(c, "area", cells=table(lin((255, 96, 58)), al * (.88 + .12 * np.sin(t * 2.2)), 14), seam=1.2, seamc=(1.0, .86, .62), lights=.8, hush=.55); im = end(.65); day(im, t, a + .2, 1e9, d + .01, "Areas officially in drought"); e = cue("flash1", "not") - .3; words(im, t, e, q, "", "None", y=560, size=230); words(im, t, m, n, "", "Over half", "of England", y=560, size=180, col=GOLD); words(im, t, n, 1e9, "", "A flash\ndrought", y=560, size=190, col=GOLD); credit(im, f"Drought status and areas: {EA}"); return im
+    d = DAY("07-23") + 6 * float(np.clip((t - q) / (m - q + .4), 0, 1)); G.ground(c, "july29", cells=table(lin((255, 96, 58)), np.append(al, 0) * (.88 + .12 * np.sin(t * 2.2)), 15), seam=1.2, seamc=(1.0, .86, .62), lights=.8, hush=.55); im = end(.65); day(im, t, a + .2, 1e9, d + .01, "Areas officially in drought"); e = cue("flash1", "not") - .3; words(im, t, e, q, "", "None", y=560, size=230); words(im, t, m, n, "", "Over half", "of England", y=560, size=180, col=GOLD); words(im, t, n, 1e9, "", "A flash\ndrought", y=560, size=190, col=GOLD); credit(im, f"Drought status and areas: {EA}"); return im
 def vessel(t, a, z, v, top, sub, mark=0.0, tail=""):
     c = path([(a - 1, *ENG(d=1420)), (z + 1, *ENG(d=1330))])(t); G.ground(c, water=v, t=t, mark=86, vm=mark, lights=.35, coast=.55, night=1.0); im = end(.6); k = fade(t, a + .1); text(im, 114, 430, top.upper(), "b", 32, GOLD, k); s = f"{v:.0f}"; text(im, 110 + 300, 492, s, "d", 270, IVORY, k, "r"); text(im, 110 + 316, 492, "% full", "d", 150, IVORY, k, dy=108); [small(im, t, a + .4 + .1 * i, 1e9, 114, 830 + 56 * i, l, 40, SAND) for i, l in enumerate(sub.split("\n"))]; return im, c
 def drain(t):
@@ -204,7 +208,7 @@ def three(t):
     a, z = b0("rain2") - .2, S["soil"]; k = cue("rain2", "three") - .3; o = cue("rain2", "order") - .8; c = path([(a - 1, *ENG(d=1440)), (z + 1, *ENG(d=1330))])(t); s = [float(ease((t - k - i * .45) / .6)) for i in range(3)]; dim = 1 - float(ease((t - k + .2) / .6)); i = int(len(UD) - 2); G.ground(c, "both", pic=(i + 1, i, -20.), pk=.80 * dim, cells=table(np.stack([lin((70, 214, 255)) * s[2] + lin((206, 116, 58)) * (1 - s[2]), lin((206, 116, 58))]), np.array([max(.80 * s[0], .9 * s[2]), .80 * s[0]]), 2), seam=0.0, lights=.4, hush=.9, coast=.9)
     if s[1] > 0: tw = .85 + .15 * np.sin(t * 2 + np.arange(len(LAKE))); G.lights_at(c, LAKE[:, 1], LAKE[:, 0], lin((225, 240, 255)) * 2.6 * tw[:, None], .0135 * s[1], .97)
     im = end(.65); words(im, t, a + .2, k - .1, "From space", "Green, but\nonly skin\ndeep", y=430, size=170)
-    for j, (n, col, m) in enumerate((("The soil", DRY, "all over"), ("The lakes", (130, 175, 255), "the bright dots"), ("The chalk", WATER, "the pale band"))): y = 400 + j * 240; kk = fade(t, k + j * .45); text(im, 110, y, str(j + 1), "d", 150, col, kk); text(im, 235, y + 6, n, "d", 130, IVORY, kk); text(im, 240, y + 158, m, "s", 38, SAND, kk)
+    for j, (n, col, m) in enumerate((("The soil", DRY, "all over"), ("The lakes", (130, 175, 255), "the bright dots"), ("The chalk", WATER, "the blue band"))): y = 400 + j * 240; kk = fade(t, k + j * .45); text(im, 110, y, str(j + 1), "d", 150, col, kk); text(im, 235, y + 6, n, "d", 130, IVORY, kk); text(im, 240, y + 158, m, "s", 38, SAND, kk)
     credit(im, "Chalk: contains British Geological Survey materials, UKRI 2026. Lakes: some of England's main reservoirs"); return im
 SOIL = [(0, (30, 120, 200)), (10, (70, 190, 215)), (25, (190, 226, 205)), (45, (255, 214, 130)), (70, (255, 158, 70)), (100, (244, 96, 60)), (130, (214, 50, 84))]
 def soft(stops, lo, hi, al=.92): q = np.linspace(lo, hi, 1024); v = [s[0] for s in stops]; return (lo, hi), np.concatenate([lin(np.stack([np.interp(q, v, [s[1][i] for s in stops]) for i in range(3)], -1)), np.full((1024, 1), al)], 1).astype(np.float32)

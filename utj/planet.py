@@ -22,7 +22,7 @@ def lut(stops, lo=0.0, hi=None, scale=1.0, alpha=.9, soft=.0):
     """a stepped colour table for a field: range and 1024 colours"""
     hi = hi or stops[-1][0] * scale * 1.2; q = np.linspace(lo, hi, 1024); c = rain(q, scale, stops); c[:, 3] *= alpha; return (lo, hi), c
 FRAG = COMMON + """
-in vec2 q; out vec4 o; uniform sampler2D day,night,rgn,rgh,land,landd,fld,ftab,iso,celd,ctab; uniform usampler2D cel; uniform vec4 bb,gb,fb_,ib; uniform vec2 frng; uniform float nightk,worldk,haze,reg,lift,coast,fa,cella,seam,lightk,ia,iw,ist,hush,fland; uniform vec3 wtint,ic,seamc; uniform vec4 calm;
+in vec2 q; out vec4 o; uniform sampler2D day,night,rgn,rgh,land,landd,fld,ftab,iso,celd,ctab; uniform usampler2D cel; uniform vec4 bb,gb,fb_,ib; uniform vec2 frng; uniform float nightk,worldk,haze,reg,lift,coast,fa,cella,seam,lightk,ia,iw,ist,hush,fland,bg; uniform vec3 wtint,ic,seamc; uniform vec4 calm;
 vec4 cub(sampler2D t, vec2 u){ vec2 s=vec2(textureSize(t,0)); vec2 x=u*s-.5; vec2 f=fract(x); x-=f; vec2 w0=f*f*f*(-1./6.)+f*f*.5-f*.5+1./6.,w1=f*f*f*.5-f*f+2./3.,w3=f*f*f/6.,w2=1.-w0-w1-w3; vec2 g0=w0+w1,g1=w2+w3; vec2 a=(x-.5+w1/g0+0.)/s,b=(x+1.5+w3/g1)/s; a=(x-.5+w1/g0)/s; return textureLod(t,a,0.)*g0.x*g0.y+textureLod(t,vec2(b.x,a.y),0.)*g1.x*g0.y+textureLod(t,vec2(a.x,b.y),0.)*g0.x*g1.y+textureLod(t,b,0.)*g1.x*g1.y; }
 vec2 uv(vec4 b,vec2 l,ivec2 s){ vec2 u=vec2((l.x-b.x)/(b.z-b.x),(b.w-l.y)/(b.w-b.y)); return (u*vec2(s-1)+.5)/vec2(s); }
 float ins(vec2 u,float k){ vec2 a=min(u,1.-u); return smoothstep(0.,k,min(a.x,a.y)); }
@@ -35,11 +35,13 @@ void main(){ vec2 s=vec2(q.x*asp,q.y)-shift; vec3 d=normalize(cf+tf*(s.x*cr+s.y*
  vec2 ug=vec2(gx.x*360./(bb.z-bb.x),gx.y*180./(bb.w-bb.y)),vg=vec2(gy.x*360./(bb.z-bb.x),gy.y*180./(bb.w-bb.y)); float e=1e3,cov=0.; vec4 K=vec4(0.);
  if(reg>0.){ float r=ins(v,.05)*reg; if(r>0.){ vec2 t=1./vec2(textureSize(rgn,0)); vec3 n2=pow(textureLod(rgn,v,0.).rgb,vec3(2.2)); N=mix(N,n2,r); }
   float iu=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.); if(iu>0.){ isl=textureGrad(land,u,ug,vg).r; vec2 T=vec2(textureSize(land,0)); float tpp=max(length(vg*T),1e-4); cd=texture(landd,u).r; ce=cd*255./8./tpp; vec2 h=1./vec2(textureSize(rgh,0)); float k=1.6; float hx=textureLod(rgh,v+vec2(h.x*k,0),0.).r-textureLod(rgh,v-vec2(h.x*k,0),0.).r,hy=textureLod(rgh,v+vec2(0,h.y*k),0.).r-textureLod(rgh,v-vec2(0,h.y*k),0.).r; float sh=clamp(1.-(hx+hy)*9.,.45,1.9); float z=textureLod(rgh,v,0.).r; W=mix(W,(vec3(.020,.036,.074)+vec3(.018,.026,.042)*z*2.)*sh*lift,isl*reg);
-   if(cella>0.){ uint id=texelFetch(cel,ivec2(u*vec2(textureSize(cel,0))),0).r; K=texelFetch(ctab,ivec2(int(id),0),0); e=texture(celd,u).r*255./8./(length(vg*vec2(textureSize(cel,0)))+1e-6); cov=id>0u?isl:0.; float rim=exp(-e/16.); K.rgb*=(.90+.35*rim)*mix(1.,sh,.35); } } }
+   if(cella>0.){ uint id=texelFetch(cel,ivec2(u*vec2(textureSize(cel,0))),0).r; K=texelFetch(ctab,ivec2(int(id),0),0); e=texture(celd,u).r*255./8./(length(vg*vec2(textureSize(cel,0)))+1e-6); cov=id>0u?isl:0.; float rim=exp(-e/16.); K.rgb*=(.95+.18*rim)*mix(1.,sh,.35); } } }
+ float sea=smoothstep(1.25,1.9,D.b/(max(D.r,D.g)+.0008))*(1.-isl); W=mix(W,vec3(.0030,.0110,.0600),sea*bg*.88);
+ W=mix(W,W*1.45+vec3(.0050,.0135,.0340)*(1.-isl)+vec3(.012,.019,.034)*isl,bg);
  float data=0.; if(fa>0.){ vec2 f=uv(fb_,l,textureSize(fld,0)); float x=cub(fld,f).r; vec4 c=texture(ftab,vec2(clamp((x-frng.x)/(frng.y-frng.x),0.,1.),.5)); float k=c.a*fa*ins(f,.03)*mix(1.,isl,fland); W=mix(W,c.rgb,k); data=k; }
  float ck=K.a*cella*cov; W=mix(W,K.rgb,ck); data=max(data,ck); W+=N*nightk*vec3(1.5,1.1,.7)*mix(lightk,lightk*(1.-hush),data);
  if(cella>0.&&seam>0.){ float px=1.-smoothstep(seam-.5,seam+.7,e); W=mix(W,seamc,px*cov*cella*(.10+.90*step(.01,K.a))); }
- if(coast>0.) W+=vec3(.22,.55,1.05)*(exp(-ce*ce/3.2)*.9+exp(-ce/9.)*.16*(1.-isl))*coast*reg*(1.-smoothstep(.45,.95,cd));
+ if(coast>0.) W+=vec3(.22,.55,1.05)*(exp(-ce*ce/3.2)*.80+exp(-ce/9.)*.08*(1.-isl))*coast*reg*(1.-smoothstep(.45,.95,cd));
  if(ia>0.){ vec2 f=uv(ib,l,textureSize(iso,0)); float x=cub(iso,f).r/ist; vec2 g=vec2(dFdx(x),dFdy(x)); float wd=max(length(g),1e-6),y=abs(fract(x+.5)-.5)/wd; float n=1.-smoothstep(iw-.6,iw+.7,y); W=mix(W,ic,n*ia*smoothstep(.5,.2,wd)*ins(f,.05)); }
  float ca=clamp(dot(up,-d),0.,1.),f=pow(1.-ca,3.2); W=W*(1.-.55*f*haze)+vec3(.10,.27,.62)*f*haze*.75;
  if(calm.w>0.){ vec2 z=(vec2(q.x*asp,q.y)-calm.xy)/calm.z; W=mix(W,vec3(.0032,.0052,.0135),calm.w*exp(-dot(z,z))); }
@@ -58,9 +60,9 @@ class Planet(GL):
         """sharp ground of one part of the world: land 0/1, distance to the coast (areas.py), its box; city lights and heights with theirs"""
         s.bb, s.gb, s.has = bb, gb, True; s.texture("rgn", cv2.imread(night)[..., ::-1]); s.texture("rgh", cv2.imread(height, -1).astype(np.float32) / 65535); s.texture("land", (land > 0).astype(np.uint8) * 255); s.texture("landd", land_d, mip=False)
     def areas(s, ids, dist): s.ids(ids); s.texture("celd", dist, mip=False)
-    def draw(s, cam, field=None, iso=None, cells=None, cella=1.0, seam=1.1, seamc=(.80, .92, 1.0), night=1.15, world=.18, tint=(.55, .75, 1.25), haze=1.0, lift=1.0, coast=1.0, lights=1.0, hush=.86, calm=(0, 0, 1, 0), onland=0.0):
-        """field: (array north first, box W S E N, (range, table), opacity). iso: (hPa, box, step, opacity, half width px, colour). cells: table n x 4 for the ids set by areas()"""
-        U = dict(bb=s.bb, gb=s.gb, reg=float(s.has), nightk=night, worldk=world, wtint=tint, haze=haze, lift=lift, coast=coast, lightk=lights, hush=hush, seam=seam * s.H / 1440, seamc=seamc, calm=calm, fa=0.0, ia=0.0, cella=0.0, fland=onland, ist=1.0, iw=1.0)
+    def draw(s, cam, field=None, iso=None, cells=None, cella=1.0, seam=1.1, seamc=(.80, .92, 1.0), night=1.15, world=.18, tint=(.55, .75, 1.25), haze=1.0, lift=1.0, coast=1.0, lights=1.0, hush=.86, calm=(0, 0, 1, 0), onland=0.0, bg=None):
+        """bg: how far the ground is lifted out of the dark, 0 to 1; left alone it is 0 from space and 1 close in. field: (array north first, box W S E N, (range, table), opacity). iso: (hPa, box, step, opacity, half width px, colour). cells: table n x 4 for the ids set by areas()"""
+        U = dict(bb=s.bb, gb=s.gb, reg=float(s.has), nightk=night, worldk=world, wtint=tint, haze=haze, lift=lift, coast=coast, lightk=lights, hush=hush, seam=seam * s.H / 1440, seamc=seamc, calm=calm, fa=0.0, ia=0.0, cella=0.0, fland=onland, bg=float(np.clip((5200 - cam.dist) / 2900, 0, 1)) if bg is None else bg, ist=1.0, iw=1.0)
         if field: s.texture("fld", np.asarray(field[0], np.float32), mip=False); s.table("ftab", field[2][1]); U.update(fb_=field[1], frng=field[2][0], fa=field[3])
         if iso: s.texture("iso", np.asarray(iso[0], np.float32), mip=False); U.update(ib=iso[1], ist=iso[2], ia=iso[3], iw=iso[4] * s.H / 1440, ic=iso[5])
         if cells is not None: s.table("ctab", cells); U["cella"] = cella
