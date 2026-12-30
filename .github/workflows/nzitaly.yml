@@ -1,0 +1,38 @@
+# Draws the New Zealand and Italy film on the free runners. Open data and free-licence pictures only.
+# data/nzitaly.txt: "test t,t,t ..." draws single pictures; "film PARTS" draws it all; "parts PARTS i i i" draws those pieces again.
+name: nzitaly
+on: {push: {branches: [main], paths: [data/nzitaly.txt]}}
+permissions: {contents: read}
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python - >> "$GITHUB_OUTPUT" <<'E'
+          import json
+          a = open("data/nzitaly.txt").read().split()
+          print("m=" + json.dumps(a[1:] if a[0] == "test" else a[2:] if a[0] == "parts" else [str(i) for i in range(int(a[1]))]))
+          print("n=" + ("0" if a[0] == "test" else a[1]))
+          E
+  part:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env: {GH_TOKEN: '${{ github.token }}', UTJ_H: '1440', UTJ_CC: "${{ github.workspace }}/wc", N10_BASE: "${{ github.workspace }}/wc", F: episodes/new-zealand-italy/film.py}
+    strategy: {fail-fast: false, max-parallel: 20, matrix: {i: '${{ fromJSON(needs.plan.outputs.m) }}'}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri && pip install -q numpy pillow scipy opencv-python-headless imageio-ffmpeg moderngl
+      - run: mkdir wc && gh release download drought-data -p "nzitaly*.zip" && for z in nzitaly*.zip; do unzip -qo "$z" -d wc; done && rm nzitaly*.zip
+      - if: needs.plan.outputs.n != '0'
+        run: python $F --part ${{ matrix.i }} ${{ needs.plan.outputs.n }} "$PWD/out"
+      - if: needs.plan.outputs.n == '0'
+        run: |
+          i="${{ matrix.i }}"; python $F --stills out ${i//,/ }
+      - uses: actions/upload-artifact@v4
+        with: {name: "nz-${{ needs.plan.outputs.n == '0' && format('t{0}', strategy.job-index) || matrix.i }}", path: out, retention-days: 3}
