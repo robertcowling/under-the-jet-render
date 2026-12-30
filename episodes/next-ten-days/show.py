@@ -4,6 +4,8 @@ Flat maps only, straight from the model grids, lying on land at dusk with the re
  flow     the moving weather map: lines of equal pressure, H and L, rain and snow, wind as silk
  pair     two forecasts of the same moment side by side (coloured by temperature)
  lights   where each of the 51 puts a storm, one light each
+ trails   the same storm in all 51: every one drawn as the path it takes, with the clock running
+ twin     two forecasts side by side with their own moving rain, snow and pressure
  bands    one map in clear steps of colour, with a number at every town: temperature, chance, snow, rain
  rope     one town's temperature in all 51, as strands of light
  tiles    the same moment in the last few forecasts: did it say so yesterday?
@@ -188,6 +190,39 @@ def lights(t, name, cam, a, dur, title, sub, z=1e9, note=None, tail=None):
     v = cam(t); q = J["plan"]["lows"][name]; h = hr(q["at"]); P = [p for p in J["lows"][name] if p]; P.sort(key=lambda p: -p[1]); X = np.array(P); n = len(P); tt = a + np.arange(n) / n * dur; e = np.clip((t - tt) / .5, 0, 1); G.map(v, iso=(cubic(Z["mean"], Z["st"], h, .1, 1000), ENS, 4, .30, 2.2, ISO), land=LAND, sea=SEA, dim=.62); coast(v, .9, .3); pop = np.where(e > 0, 1 + 1.4 * np.exp(-np.clip(t - tt, 0, 9) * 3.2), 0)
     if (e > 0).any(): on = e > 0; pul = 1 + .10 * np.sin(t * 1.7 + np.arange(n) * 2.1); lo, la = X[on, 0], X[on, 1]; seg = np.stack([lo, la], 1); [G.dots(v, seg, np.concatenate([np.tile(lin((255, 128, 62)) * 1.2, (on.sum(), 1)), (e * k)[on, None]], 1), (R * pul * pop ** .5)[on]) for R, k in ((52, .045), (42, .06), (33, .09), (25, .13), (18, .22))]; G.dots(v, seg, np.concatenate([np.tile(np.array((1.0, .80, .50)) * 2.4, (on.sum(), 1)), e[on, None]], 1), (10.5 * pop ** .4)[on])
     im = end(bloom=1.0, th=.7); scrim(im, top=330, a=.5); head(im, t, a - .3, z, title, sub); tail and tail(im, v); credit(im, note or "Each light is the lowest pressure of one of the 51. " + MADE); return im
+@lru_cache(None)
+def _trail(name, i):
+    q = np.array(J["tracks"][name][i], float); return q[:, 0], Pc(q[:, 0], gaussian_filter1d(q[:, 1:3], .7, axis=0, mode="nearest"))
+def side(name, i, h):
+    """where forecast i has the storm at hour h: (lon, lat), or None"""
+    if not J["tracks"][name][i]: return None
+    T, f = _trail(name, i); return tuple(f(h)) if T[0] <= h <= T[-1] else None
+def trails(t, name, cam, keys, title=None, sub=None, groups=(), z=1e9, tail=None, note=None, warm=(49.5, 56.5), mark=None):
+    """warm: latitudes for the hottest and coldest colour, by where each path is at the hour `mark`. groups: [(members, second they stand out)]"""
+    v = cam(t); f = clockwork(keys); h = at(f, keys, t); a = keys[0][0]; hm = hr(mark); L = [i for i in range(51) if J["tracks"][name][i]]; G.map(v, iso=(cubic(Z["mean"], Z["st"], h, .1, 1000), ENS, 4, .20, 2.0, ISO), land=LAND, sea=SEA, dim=.62); coast(v, .9, .3); last = max([s for _, s in groups if t >= s - .01] or [0]); hot = {i for g, s in groups if s == last for i in g} if last else set(); ho = E(t, last, last + .7) if last else 0
+    was = {i for g, s in groups if s == max([q for _, q in groups if q < last] or [-1]) for i in g}; pw = lambda i: mix((1 if i in was else .16) if was else 1, 1 if i in hot else .16, ho) if last else 1.0
+    for i in L:
+        T, c = _trail(name, i); e = min(h, T[-1])
+        if e <= T[0] + .05: continue
+        p = np.clip(hm, T[0], T[-1]); k = np.clip((float(c(p)[1]) - warm[0]) / (warm[1] - warm[0]), 0, 1); C = heat(1 - k) * 1.0; s = np.linspace(T[0], e, max(int((e - T[0]) * 3), 4)); P = c(s); w = pw(i); al = (.25 + .75 * np.linspace(0, 1, len(s)) ** 1.5) * w; gone = float(np.clip((h - T[-1]) / 6, 0, 1)); D = lambda o: np.concatenate([np.tile(C, (len(s) - 1, 1)), (al[1:] * o)[:, None]], 1)
+        G.lines(v, P[:-1], P[1:], D(.055), w=22, glow=True); G.lines(v, P[:-1], P[1:], D(.80), w=3.4); q = P[-1:]
+        for R, o in ((44, .05), (30, .10), (20, .22)): G.dots(v, q, np.array([[*C * 1.2, o * w * (1 - gone)]]), np.array([R]))
+        G.dots(v, q, np.array([[*(C * .4 + .75) * 1.8, w * (1 - .8 * gone)]]), np.array([9.5]))
+    im = end(bloom=.8, th=.75); scrim(im, top=330, bottom=170, a=.5); title and head(im, t, a, z, title, sub); d = when(h + .01); text(im, 2488, 1300, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 54, IVORY, fade(t, a + .3), "r"); tail and tail(im, v); credit(im, note or "Each line follows the centre of the storm in one of the 51. " + MADE); return im
+def twin(t, a, L, keys, view=(-3.4, 53.4, 1250), towns=(), marks={}, note=None, wind=.5, temp=False):
+    """L: [(member or group, (big words, small words), colour, second it lights up)]. Each part has its own rain (blue), snow (white, only where most of it falls as snow) and pressure; one clock"""
+    f = clockwork(keys); h = at(f, keys, t); G.clear((.004, .012, .035)); X = halves(len(L)); v = View(view[0], view[1], view[2] - 6 * (t - a)); lit = []
+    for (x, w), (n, s, c, on) in zip(X, L):
+        e = mix(.30, 1, E(t, on, on + .7)); lit.append(e); G.tile(x, 0, w, 1440); r, sn = wet(n + "_p", n + "_s", "mw_p", h); sn = sn * np.clip((sn / np.maximum(r, .05) - .35) / .3, 0, 1); T = [(cubic(Z[n + "_t"], Z["mw_t"], h), FLD, KIND["temp"]["lut"], .55)] if temp else []
+        G.map(v, fields=T + [(r, FLD, RL, .92), (sn, FLD, SL, .95)], iso=(slp(n + "_m", Z["mw_m"], h), ENS, 4, .85, 2.7, ISO), land=LAND, sea=SEA, lit=e, on=(1, 0, 0) if temp else 0); G.coast(v, "all", CA, CB, (.9 * e, .96 * e, e, .85), 2.2)
+        def mk(n=n): m = np.stack([Z[n + "_m"][i] * .1 + 1000 for i in range(len(Z["mw_m"]))]).astype(np.float32); u, q = gale(m, ENS); return Silk(u, q, ENS, Z["mw_m"], lambda k: at(f, keys, a + k), keys[-1][0] - a, n=2400)
+        silk(f"twin{n}", mk).draw(v, t - a, e * wind, w=2.8)
+    G.tile(); im = end(); scrim(im, top=340, bottom=200, a=.62); d = when(h + .01); text(im, 2488, 1300, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 54, IVORY, 1, "r")
+    for (x, w), (n, s, c, on), e in zip(X, L, lit):
+        for l, area, hour in marks.get(n, ()): lh(im, v, h, centres(n + "_m", "mw_m", ENS, 1 if l == "L" else -1, area, hr(hour)), l, e, (x, w))
+        for q in towns: la, lo = CITY[q]; p = v.px(lo, la, 1440, w); dot(im, x + p[0], p[1], 9, IVORY, e); text(im, x + p[0] + 20, p[1] - 32, q, "b", 42, IVORY, e, shadow=5)
+        text(im, x + 68, 46, s[0], "d", 112, c, max(e, .3)); text(im, x + 76, 192, s[1], "s", 48, IVORY, max(e, .3))
+    credit(im, note or "Two of the 51. Lines join equal air pressure. Blue is rain, white is snow. " + MADE); return im
 # ── all 51 for one town, as strands of light ──
 class _Paper: m = np.array([[1 / 720., 0, -1280 / 720.], [0, -1 / 720., 1.0], [0, 0, 1.0]])
 PAP = _Paper(); _RC = np.array([lin(c) for c in ((110, 120, 255), (70, 170, 255), (120, 236, 246), (255, 226, 150), (255, 160, 70), (255, 92, 84))])
@@ -231,15 +266,17 @@ def roads(t, a, L, keys, view=(-7.5, 57.6, 3000), marks={}, town=None, note=None
         town and press(im, v, slp(n + "_m", Z["mw_m"], h), ENS, town, e if e > .5 else 0, (x, w), sub=town)
         text(im, x + 68, 46, s[0], "d", 124, c, max(e, .3)); text(im, x + 76, 204, s[1], "s", 50, IVORY, max(e, .3))
     key(im, "temp", fade(t, a + .3), x=80, y=1262, w=84); credit(im, note or "The coldest and the mildest quarter of the 51, averaged. " + MADE); return im
-def models(t, a, L, keys, town=None, view=(-3.6, 54.6, 1420), title=None, note=None):
-    """L: [(aifs, gfs, ukmo or hr, big name, small name, second it lights up)], coloured by temperature, one clock for all"""
+def models(t, a, L, keys, town=None, view=(-3.6, 54.6, 1420), title=None, note=None, temp=True, storm=None):
+    """L: [(aifs, gfs, ukmo or hr, big name, small name, second it lights up)], coloured by temperature (temp=False: rain, snow and pressure only), one clock for all. storm: (area W S E N, hour) marks the storm in each"""
     f = clockwork(keys); h = at(f, keys, t); G.clear((.004, .012, .035)); X = halves(len(L)); v = View(*view[:2], view[2] - 6 * (t - a)); lit = []
     for (x, w), (n, *_, on) in zip(X, L):
         e = mix(.26, 1, E(t, on, on + .7)); lit.append(e); m = n == "hr"; T, S = (Z["hr_t"], Z["hr_st"]) if m else (Z[n + "_t"], Z[n + "_st"]); G.tile(x, 0, w, 1440); r, s = wet(n + "_p", n + "_s", n + "_st", h)
-        G.map(v, fields=[(cubic(T, S, h), HRT if m else FLD, KIND["temp"]["lut"], .90), (r, HRB if m else FLD, RL, .85), (s, HRB if m else FLD, SL, .9)], iso=(slp(n + "_m", S, h), HRB if m else ENS, 4, .85, 2.6, ISO), land=LAND, sea=SEA, lit=e, on=(1, 0, 0)); G.coast(v, "all", CA, CB, (.9 * e, .96 * e, e, .85), 2.2)
+        G.map(v, fields=([(cubic(T, S, h), HRT if m else FLD, KIND["temp"]["lut"], .90)] if temp else []) + [(r, HRB if m else FLD, RL, .85), (s, HRB if m else FLD, SL, .9)], iso=(slp(n + "_m", S, h), HRB if m else ENS, 4, .85, 2.6, ISO), land=LAND, sea=SEA, lit=e, on=(1, 0, 0) if temp else 0); G.coast(v, "all", CA, CB, (.9 * e, .96 * e, e, .85), 2.2)
     G.tile(); im = end(); scrim(im, top=330, bottom=300, a=.62); d = when(h + .01)
     for (x, w), (n, big_, low, on), e in zip(X, L, lit): text(im, x + 56, 60, big_, "d", 104, IVORY, e); text(im, x + 62, 196, low, "s", 44, SAND, e)
-    text(im, 2488, 1236, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 58, IVORY, 1, "r"); key(im, "temp", fade(t, a + .3)); credit(im, note); return im
+    text(im, 2488, 1236, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 58, IVORY, 1, "r"); temp and key(im, "temp", fade(t, a + .3)); credit(im, note)
+    if storm: [lh(im, v, h, centres(n + "_m", n + "_st", HRB if n == "hr" else ENS, 1, storm[0], hr(storm[1])), "L", e, (x, w)) for (x, w), (n, *_), e in zip(X, L, lit)]
+    return im
 def ending(t, cam, keys, name, words, a, note=None):
     """a calm map for the last seconds: words only in the top third, so two films can sit below"""
     im = flow(t, cam, keys, name, clock=False, wind=1.1, rain=.55, note=note); f = E(t, DUR - .9, DUR - .05); [rise(im, t, a + i * .5, 1e9, 72, 60 + i * 150, s, "d", 136, c) for i, (s, c) in enumerate(words)]; return (im * (1 - f)).astype(np.uint8) if f > 0 else im

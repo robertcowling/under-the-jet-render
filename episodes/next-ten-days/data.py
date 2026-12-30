@@ -10,12 +10,15 @@ class Run:
     def get(s, n):
         """(steps used, array)"""
         if n not in s.f:
-            k, of = SC[n]; S, A = [], []
+            k, of = SC[n]; S, A, j = [], None, 0; ty = np.float32 if n in ("msl", "z500", "t850") else np.float16      # half size: its rounding (0.06 at most) is finer than the files' own steps
             for f, h in zip(s.F, s.st):
                 z = np.load(f)
-                if n in z.files: S.append(h); A.append(z[n].astype(np.float32) * k + of); hv = z[n + "_have"]; assert hv.all(), (f, n, np.where(~hv)[0])
-                elif n in ("tp", "sf", "fg") and h == 0: S.append(0); A.append(np.zeros((51, 129, 241), np.float32))
-            s.f[n] = (np.array(S), np.stack(A, 1))
+                if n in z.files: x = z[n].astype(np.float32) * k + of; hv = z[n + "_have"]; assert hv.all(), (f, n, np.where(~hv)[0])
+                elif n in ("tp", "sf", "fg") and h == 0: x = np.zeros((51, 129, 241), np.float32)
+                else: continue
+                if A is None: A = np.empty((51, len(s.F), *x.shape[1:]), ty)
+                A[:, j] = x; S.append(h); j += 1
+            s.f[n] = (np.array(S), A[:, :j])
         return s.f[n]
     def step(s, iso): return int((np.datetime64(iso) - s.t0) / np.timedelta64(1, "h"))
     def at(s, n, iso): S, A = s.get(n); return A[:, int(np.where(S == s.step(iso))[0][0])]
