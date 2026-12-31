@@ -2,6 +2,7 @@
 Flat maps only, straight from the model grids, lying on land at dusk with the real city lights. Every frame depends on its own time alone.
 
  flow     the moving weather map: lines of equal pressure, H and L, rain and snow, wind as silk
+ jet      the jet stream over the Atlantic, with the pressure beneath it
  pair     two forecasts of the same moment side by side (coloured by temperature)
  lights   where each of the 51 puts a storm, one light each
  trails   the same storm in all 51: every one drawn as the path it takes, with the clock running
@@ -29,7 +30,8 @@ from data import CITY; import ident as _ID
 H = int(os.environ.get("UTJ_H", 1440)); W = H * 16 // 9; Q = H / 1440; FPS = 60; NAME = os.path.basename(FILM); BASE = os.environ.get("N10_BASE", f"{ROOT}/cache/gl/n10"); PACK = os.environ.get("N10_PACK", f"{ROOT}/cache/n10/{NAME}/pack.npz")
 Flat.world = lambda s: None; G = Flat(W, H)
 _v = _F.LV.replace("+t*(k.x*2.-1.)*w*.18", ""); assert _v != _F.LV; G.lg = G.c.program(vertex_shader=_v, fragment_shader=_F.LG)      # glowing threads: the pieces meet without overlapping, or they look like beads
-G.ground(cv2.imread(f"{BASE}/ground.jpg")[..., ::-1], cv2.imread(f"{BASE}/sea.png", 0), (-70., 22., 75., 80.))
+_s = cv2.imread(f"{BASE}/sea.png", 0).astype(np.float32); _e = np.clip((np.arange(_s.shape[1]) / _s.shape[1] * 145 - .3) / 4, 0, 1); _s = (255 + (_s - 255) * (_e * _e * (3 - 2 * _e))[None]).astype(np.uint8)  # the land ends at 70 west: melt it into the sea, not into a smear
+G.ground(cv2.imread(f"{BASE}/ground.jpg")[..., ::-1], _s, (-70., 22., 75., 80.))
 Z = dict(np.load(PACK)); J = json.loads(str(Z.pop("J"))); _l = np.load(f"{BASE}/lines.npz"); CA, CB, BA, BB_ = [_l[k] for k in ("ca", "cb", "ba", "bb")]
 _t = [f"{FILM}/timing.json", f"{FILM}/guess.json"]; TM = json.load(open(os.environ.get("UTJ_TIMING", next(p for p in _t if os.path.exists(p))), encoding="utf8")); DUR = TM["duration"]; BT = {b["id"]: b for b in TM["beats"]}; SC = {s["scene"]: s for s in TM["scenes"]}
 S_ = lambda n: SC[n]["start"]; Z_ = lambda n: SC[n]["end"]; b0 = lambda b: BT[b]["start"]; b1 = lambda b: BT[b]["end"]
@@ -171,6 +173,14 @@ def flow(t, cam, keys, name, marks=(), wind=.9, title=None, sub=None, temp=False
     if title: head(im, t, a + .1, until, title, sub)
     if temp: key(im, "temp", fade(t, a + .4))
     credit(im, note or "Lines join equal air pressure. Blue is rain, white is snow. " + MADE); return im
+JL = lut([(28, (30, 90, 220, 0)), (40, (34, 110, 240, .30)), (55, (70, 190, 250, .50)), (70, (255, 214, 130, .58)), (90, (255, 120, 96, .66))])
+def jet(t, cam, keys, name, marks=(), title=None, sub=None, until=1e9, low=True, note=None, tail=None, dim=.80, clock=True, press_=.34):
+    """the jet stream, about nine kilometres up, over the Atlantic: its fast air shaded, threads of silk riding in it, the pressure at the ground faint beneath. marks as in flow()"""
+    f = clockwork(keys); h = at(f, keys, t); v = cam(t); a = keys[0][0]; u, q = (cubic(Z[k], Z["hr_st"], h, .01) for k in ("jt_u", "jt_v")); sp = cv2.GaussianBlur(np.hypot(u, q), (0, 0), 1.0)
+    G.map(v, fields=[(sp, HRB, JL, 1.0)], iso=(slp("hr_m", Z["hr_st"], h), HRB, 4, press_, 2.2, ISO) if low else None, land=LAND, sea=SEA, dim=dim); coast(v, .9, .3)
+    silk(name, lambda: Silk(Z["jt_u"] * .01 / 3.2, Z["jt_v"] * .01 / 3.2, HRB, Z["hr_st"], lambda x: at(f, keys, a + x), keys[-1][0] - a, n=2600, reach=105, trail=66)).draw(v, t - a, 1.0, w=2.7, lo=24., hi=88.); im = end(bloom=.7); scrim(im, top=330, bottom=170, a=.5)
+    for L, area, hour, p, z in marks: lh(im, v, h, centres("hr_m", "hr_st", HRB, 1 if L == "L" else -1, area, hr(hour)), L, fade(t, p, z))
+    title and head(im, t, a + .1, until, title, sub); d = when(h + .01); clock and text(im, 2488, 1300, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 54, IVORY, fade(t, a + .3), "r"); tail and tail(im, v); credit(im, note or "Wind about six miles up, fastest in gold. Thin lines join equal pressure at the ground. " + MADE); return im
 def cities(im, v, L, val, t, a, z=1e9, gap=.09, size=78, col=IVORY, tile=None, shift={}):
     """a number at each town, one after another. L: names, or {name: second it appears}; val: name -> words"""
     for i, c in enumerate(L): la, lo = CITY[c]; s = val(c); c_ = col(c) if callable(col) else col; tag(im, v, lo, la, s, c, fade(t, L[c] if isinstance(L, dict) else a + i * gap, z), c_, size, "r" if c in LEFT else "l", shift=shift.get(c, (6, -16) if c == "Norwich" else (0, 0)), tile=tile)
@@ -209,6 +219,7 @@ def trails(t, name, cam, keys, title=None, sub=None, groups=(), z=1e9, tail=None
         for R, o in ((44, .05), (30, .10), (20, .22)): G.dots(v, q, np.array([[*C * 1.2, o * w * (1 - gone)]]), np.array([R]))
         G.dots(v, q, np.array([[*(C * .4 + .75) * 1.8, w * (1 - .8 * gone)]]), np.array([9.5]))
     im = end(bloom=.8, th=.75); scrim(im, top=330, bottom=170, a=.5); title and head(im, t, a, z, title, sub); d = when(h + .01); text(im, 2488, 1300, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 54, IVORY, fade(t, a + .3), "r"); tail and tail(im, v); credit(im, note or "Each line follows the centre of the storm in one of the 51. " + MADE); return im
+TWL = {"Bristol", "Cardiff"}
 def twin(t, a, L, keys, view=(-3.4, 53.4, 1250), towns=(), marks={}, note=None, wind=.5, temp=False):
     """L: [(member or group, (big words, small words), colour, second it lights up)]. Each part has its own rain (blue), snow (white, only where most of it falls as snow) and pressure; one clock"""
     f = clockwork(keys); h = at(f, keys, t); G.clear((.004, .012, .035)); X = halves(len(L)); v = View(view[0], view[1], view[2] - 6 * (t - a)); lit = []
@@ -220,7 +231,7 @@ def twin(t, a, L, keys, view=(-3.4, 53.4, 1250), towns=(), marks={}, note=None, 
     G.tile(); im = end(); scrim(im, top=340, bottom=200, a=.62); d = when(h + .01); text(im, 2488, 1300, f"{d[0]} {d[1]} {d[2]}, {d[3]:02d}:00", "b", 54, IVORY, 1, "r")
     for (x, w), (n, s, c, on), e in zip(X, L, lit):
         for l, area, hour in marks.get(n, ()): lh(im, v, h, centres(n + "_m", "mw_m", ENS, 1 if l == "L" else -1, area, hr(hour)), l, e, (x, w))
-        for q in towns: la, lo = CITY[q]; p = v.px(lo, la, 1440, w); dot(im, x + p[0], p[1], 9, IVORY, e); text(im, x + p[0] + 20, p[1] - 32, q, "b", 42, IVORY, e, shadow=5)
+        for q in towns: la, lo = CITY[q]; p = v.px(lo, la, 1440, w); dot(im, x + p[0], p[1], 9, IVORY, e); text(im, x + p[0] + (-20 if q in TWL else 20), p[1] - 32, q, "b", 42, IVORY, e, "r" if q in TWL else "l", shadow=5)
         text(im, x + 68, 46, s[0], "d", 112, c, max(e, .3)); text(im, x + 76, 192, s[1], "s", 48, IVORY, max(e, .3))
     credit(im, note or "Two of the 51. Lines join equal air pressure. Blue is rain, white is snow. " + MADE); return im
 # ── all 51 for one town, as strands of light ──
